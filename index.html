@@ -1,0 +1,3980 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="航務派遣" />
+  <title>航務派遣｜無人機人員空檔矩陣</title>
+  <link id="dynamic-apple-touch-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%230284c7'/%3E%3Cpath d='M52 46l76 48M128 46L52 94' stroke='%23fff' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='52' cy='46' r='16' fill='rgba(255,255,255,0.25)' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='128' cy='46' r='16' fill='rgba(255,255,255,0.25)' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='52' cy='94' r='16' fill='rgba(255,255,255,0.25)' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='128' cy='94' r='16' fill='rgba(255,255,255,0.25)' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='90' cy='70' r='12' fill='%23fff'/%3E%3Ctext x='90' y='148' font-family='sans-serif' font-size='32' font-weight='900' fill='%23fff' text-anchor='middle'%3EUAV%3C/text%3E%3C/svg%3E" />
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%230284c7'/%3E%3Ctext x='90' y='112' font-family='sans-serif' font-size='56' font-weight='900' fill='%23fff' text-anchor='middle'%3EUAV%3C/text%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS v3 Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- SheetJS (XLSX) for Excel / CSV Parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* iPhone 全螢幕獨立 App 模式頂部動態島／瀏海安全距離適配 */
+    .ios-safe-header {
+      padding-top: max(0.625rem, env(safe-area-inset-top));
+    }
+
+    /* 自訂捲軸外觀 */
+    .matrix-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .matrix-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+      border: 2px solid #e2e8f0;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* 凍結首欄與表頭陰影 */
+    .sticky-col-shadow {
+      box-shadow: 4px 0 12px -4px rgba(15, 23, 42, 0.12);
+    }
+    .sticky-header-shadow {
+      box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-soft {
+      animation: pulseSoft 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+
+  <!-- 內嵌雲端與圖示設定區塊（下載手機免重設版 HTML 時會自動填入） -->
+  <script id="embedded-cloud-config" type="application/json">null</script>
+  <script id="embedded-icon-config" type="application/json">null</script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md ios-safe-header">
+    <div class="max-w-[1680px] mx-auto px-3 sm:px-6 pb-2.5 pt-0.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <!-- 左側系統狀態與今日日期 -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-900/40 shrink-0">
+            <i data-lucide="radar" class="w-4 h-4 text-white"></i>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap text-xs">
+            <span id="header-today-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">
+              📅 今日：載入中...
+            </span>
+            <button type="button" id="btn-show-sync-info" onclick="showHeaderSyncInfo(0)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition cursor-pointer shrink-0" title="點擊展開同步詳細資訊">
+              <span id="compact-sync-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+              <span id="compact-sync-label">未綁定</span>
+            </button>
+            <div id="header-sync-info-box" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/95 text-slate-200 border border-slate-700/90 max-w-full overflow-hidden">
+              <span id="data-source-badge" class="font-semibold text-slate-200 truncate max-w-[160px] sm:max-w-[280px]">
+                📋 內建基準班表
+              </span>
+              <span class="text-slate-600 shrink-0">|</span>
+              <span id="cloud-sync-status-pill" class="inline-flex items-center gap-1.5 text-slate-300 truncate max-w-[170px] sm:max-w-none">
+                <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+                <span id="cloud-status-text" class="truncate">尚未綁定雲端同步</span>
+              </span>
+              <button type="button" onclick="dismissHeaderSyncInfo(true)" class="ml-0.5 inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-700/90 hover:bg-slate-600 text-slate-300 hover:text-white transition cursor-pointer shrink-0" title="收合同步資訊">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側功能按鈕列 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button type="button" id="btn-manual-sync" onclick="triggerCloudSync(true)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-[11px] sm:text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60">
+          <span id="sync-icon-wrapper" class="inline-flex items-center justify-center">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          </span>
+          <span>立即同步</span>
+        </button>
+
+        <button type="button" onclick="openCloudSyncModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white text-[11px] sm:text-xs font-bold shadow-sm transition cursor-pointer">
+          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          <span>雲端同步設定</span>
+        </button>
+
+        <button type="button" onclick="openImportModal('upload')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-[11px] sm:text-xs font-bold transition cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>匯入 Excel / 貼上</span>
+        </button>
+
+        <button type="button" onclick="openAppIconModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-[11px] sm:text-xs font-bold transition cursor-pointer">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-400"></i>
+          <span>手機桌面圖示</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主工作區 ==================== -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- ==================== 4 張動態上下午 KPI 摘要卡 ==================== -->
+    <section aria-label="單日上下午人力統計" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- 卡 1：全天可派 -->
+      <div onclick="setSlotFilter('full_free')" class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-emerald-400 transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500">全天可派 (AM+PM)</span>
+          <span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-extrabold">🟢</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-full-free-count" class="text-2xl sm:text-3xl font-black text-emerald-600">0</span>
+          <span class="text-xs font-semibold text-slate-400">人</span>
+        </div>
+        <p id="kpi-full-free-names" class="mt-1.5 text-[11px] text-slate-600 truncate font-medium">—</p>
+      </div>
+
+      <!-- 卡 2：上午可派 -->
+      <div onclick="setSlotFilter('am_free')" class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-teal-400 transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500">上午可派 (08:00–12:30)</span>
+          <span class="w-7 h-7 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xs font-extrabold">🌅</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-am-free-count" class="text-2xl sm:text-3xl font-black text-teal-600">0</span>
+          <span class="text-xs font-semibold text-slate-400">人（含半日空）</span>
+        </div>
+        <p id="kpi-am-free-names" class="mt-1.5 text-[11px] text-slate-600 truncate font-medium">—</p>
+      </div>
+
+      <!-- 卡 3：下午可派 -->
+      <div onclick="setSlotFilter('pm_free')" class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-sky-400 transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500">下午可派 (12:30–18:00)</span>
+          <span class="w-7 h-7 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-extrabold">🌇</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-pm-free-count" class="text-2xl sm:text-3xl font-black text-sky-600">0</span>
+          <span class="text-xs font-semibold text-slate-400">人（含半日空）</span>
+        </div>
+        <p id="kpi-pm-free-names" class="mt-1.5 text-[11px] text-slate-600 truncate font-medium">—</p>
+      </div>
+
+      <!-- 卡 4：全天佔用 / 休假 -->
+      <div onclick="setSlotFilter('all_busy')" class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-amber-400 transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500">任務・陪練・休假佔用</span>
+          <span class="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-extrabold">📋</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-busy-count" class="text-2xl sm:text-3xl font-black text-slate-700">0</span>
+          <span class="text-xs font-semibold text-slate-400">人全天無空檔</span>
+        </div>
+        <p id="kpi-busy-names" class="mt-1.5 text-[11px] text-slate-500 truncate font-medium">—</p>
+      </div>
+    </section>
+
+    <!-- ==================== 篩選與導覽控制列 ==================== -->
+    <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm space-y-3">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <!-- 左側：目標日期、回到今日、顯示天數、一鍵複製 LINE 名單 -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="focus-date-input" class="text-xs font-bold text-slate-700 flex items-center gap-1">
+            <i data-lucide="calendar-search" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>查詢基準日：</span>
+          </label>
+          <input type="date" id="focus-date-input" onchange="onFocusDateChange(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <button type="button" onclick="jumpToToday()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold transition cursor-pointer">
+            <span>🎯 回到今日</span>
+          </button>
+
+          <button type="button" onclick="copyFocusDaySummaryForLine()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition cursor-pointer" title="一鍵複製基準日可派名單，方便貼至 LINE 群組">
+            <i data-lucide="clipboard-copy" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>複製可派名單</span>
+          </button>
+
+          <div class="h-4 w-px bg-slate-200 mx-1 hidden sm:block"></div>
+
+          <!-- 檢視區間切換 -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80 text-xs font-bold">
+            <button type="button" data-range="7" onclick="setDateRange(7)" class="range-btn px-2.5 py-1 rounded-lg transition cursor-pointer">7 日</button>
+            <button type="button" data-range="14" onclick="setDateRange(14)" class="range-btn px-2.5 py-1 rounded-lg transition cursor-pointer">14 日</button>
+            <button type="button" data-range="all" onclick="setDateRange('all')" class="range-btn px-2.5 py-1 rounded-lg transition cursor-pointer">全區間</button>
+          </div>
+        </div>
+
+        <!-- 右側：角色篩選 & 關鍵字搜尋 -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80 text-xs font-bold">
+            <button type="button" id="role-btn-all" data-role="all" onclick="setRoleFilter('all')" class="role-btn px-2.5 py-1 rounded-lg transition cursor-pointer">全部</button>
+            <button type="button" id="role-btn-pilot" data-role="pilot" onclick="setRoleFilter('pilot')" class="role-btn px-2.5 py-1 rounded-lg transition cursor-pointer">主飛手</button>
+            <button type="button" id="role-btn-copilot" data-role="copilot" onclick="setRoleFilter('copilot')" class="role-btn px-2.5 py-1 rounded-lg transition cursor-pointer">副手・塔台</button>
+          </div>
+
+          <div class="relative flex-1 sm:flex-initial min-w-[180px]">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="person-search-input" oninput="renderMatrix()" placeholder="搜尋姓名、別名或駐點..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 第二排：基準日上下午空檔快篩 + 圖例 -->
+      <div class="pt-2.5 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5 flex-wrap text-xs font-bold">
+          <span class="text-slate-500 mr-1">基準日可派篩選：</span>
+          <button type="button" data-slot="all" onclick="setSlotFilter('all')" class="slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer">全部人員</button>
+          <button type="button" data-slot="full_free" onclick="setSlotFilter('full_free')" class="slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer">🟢 全天可派</button>
+          <button type="button" data-slot="am_free" onclick="setSlotFilter('am_free')" class="slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer">🌅 上午可派</button>
+          <button type="button" data-slot="pm_free" onclick="setSlotFilter('pm_free')" class="slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer">🌇 下午可派</button>
+          <button type="button" data-slot="half_free" onclick="setSlotFilter('half_free')" class="slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer">🌓 僅半日可派</button>
+          <button type="button" data-slot="all_busy" onclick="setSlotFilter('all_busy')" class="slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer">🚫 全天無空檔</button>
+        </div>
+
+        <!-- 狀態圖例 -->
+        <div class="flex items-center gap-3 flex-wrap text-[11px] font-semibold text-slate-600">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>可派遣空檔</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-orange-400"></span>單項陪練／陪考</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>已派外勤任務</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-purple-400"></span>週四不排課</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300"></span>休假</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm border border-dashed border-slate-500 bg-white"></span>手動覆寫</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 人員 × 日期（上下午雙層）空檔矩陣 ==================== -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
+        <span class="font-bold text-slate-800 flex items-center gap-1.5">
+          <i data-lucide="table-2" class="w-4 h-4 text-sky-600"></i>
+          <span>人員上下午空檔矩陣（點擊任一日期格可檢視明細或手動微調）</span>
+        </span>
+        <span id="matrix-range-caption" class="text-[11px] font-semibold text-slate-500"></span>
+      </div>
+
+      <!-- 基準日雲端／Excel 原始儲存格內容即時核對列 -->
+      <div id="focus-raw-preview-bar" class="hidden px-4 py-2 bg-amber-50/70 border-b border-amber-200/80 text-[11px] text-slate-700 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+        <span class="font-extrabold text-amber-900 shrink-0 flex items-center gap-1">
+          <i data-lucide="file-search" class="w-3.5 h-3.5 text-amber-600"></i>
+          <span id="focus-raw-preview-label">基準日試算表原文：</span>
+        </span>
+        <span id="focus-raw-preview-text" class="font-mono text-slate-700 truncate"></span>
+      </div>
+
+      <div id="matrix-scroll-container" class="matrix-scroll overflow-x-auto max-h-[72vh] relative">
+        <table class="w-full border-collapse text-left">
+          <thead id="matrix-thead" class="sticky top-0 z-20 bg-slate-100 sticky-header-shadow">
+            <!-- JS 動態生成日期表頭 -->
+          </thead>
+          <tbody id="matrix-tbody" class="divide-y divide-slate-200">
+            <!-- JS 動態生成人員列與上下午儲存格 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 拖曳 Excel 全螢幕提示遮罩 ==================== -->
+  <div id="drag-drop-overlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm hidden flex-col items-center justify-center p-6 text-white pointer-events-none">
+    <div class="w-20 h-20 rounded-3xl bg-sky-500/20 border-2 border-dashed border-sky-400 flex items-center justify-center mb-4">
+      <i data-lucide="file-up" class="w-10 h-10 text-sky-300"></i>
+    </div>
+    <p class="text-xl font-extrabold">放開滑鼠即可匯入《單項陪練課程進度表》</p>
+    <p class="text-sm text-slate-300 mt-1">支援 .xlsx、.xls 與 .csv 格式，自動切分上午／下午空檔</p>
+  </div>
+
+  <!-- ==================== Modal 1: 單日上下午行程明細與手動微調 ==================== -->
+  <div id="cell-detail-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeCellDetailModal()">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="detail-person-role" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">主飛手</span>
+            <h2 id="detail-modal-title" class="text-base sm:text-lg font-extrabold">人員姓名｜日期</h2>
+          </div>
+          <p id="detail-modal-subtitle" class="text-xs text-slate-300 mt-0.5">駐點與專長資訊</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="navigateDetailModalDay(-1)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" title="前一天">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="navigateDetailModalDay(1)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" title="後一天">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="closeCellDetailModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer ml-1" title="關閉">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- 1. 上午時段卡片 -->
+        <div id="detail-am-card" class="rounded-2xl border p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700">🌅 上午時段（08:00 – 12:30）</span>
+            <span id="detail-am-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold">狀態</span>
+          </div>
+          <p id="detail-am-window" class="text-xs font-semibold text-slate-700"></p>
+          <div id="detail-am-items" class="space-y-1.5 pt-1"></div>
+        </div>
+
+        <!-- 2. 下午時段卡片 -->
+        <div id="detail-pm-card" class="rounded-2xl border p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700">🌇 下午時段（12:30 – 18:00）</span>
+            <span id="detail-pm-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold">狀態</span>
+          </div>
+          <p id="detail-pm-window" class="text-xs font-semibold text-slate-700"></p>
+          <div id="detail-pm-items" class="space-y-1.5 pt-1"></div>
+        </div>
+
+        <!-- 3. 跨區移動與前後日銜接提醒 -->
+        <div id="detail-transfer-tip" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+          <i data-lucide="navigation" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <p id="detail-transfer-tip-text" class="leading-relaxed"></p>
+        </div>
+
+        <!-- 4. 雲端／Excel 原始試算表儲存格內容（方便核對解析來源） -->
+        <div id="detail-raw-cell-box" class="hidden rounded-xl bg-slate-100 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
+          <p class="font-bold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span>當日原始試算表儲存格內容（供核對）</span>
+          </p>
+          <pre id="detail-raw-cell-text" class="whitespace-pre-wrap font-mono text-[11px] text-slate-600 bg-white rounded-lg p-2 border border-slate-200/80 leading-relaxed max-h-36 overflow-y-auto"></pre>
+        </div>
+
+        <!-- 5. 航務手動微調上下午狀態（獨立儲存，不會被雲端同步覆寫） -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <p class="font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-sky-600"></i>
+              <span>航務手動微調此時段（獨立保存，不受同步覆蓋）</span>
+            </p>
+            <button type="button" id="btn-clear-day-override" onclick="clearActiveDetailOverride()" class="hidden px-2 py-0.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold transition cursor-pointer">
+              還原自動判讀
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="flex items-center justify-between gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <span class="font-bold text-slate-700 shrink-0">🌅 上午：</span>
+              <div class="flex items-center gap-1 flex-wrap justify-end">
+                <button type="button" onclick="overrideActiveDetailSlot('am', 'free')" class="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold transition cursor-pointer">可派</button>
+                <button type="button" onclick="overrideActiveDetailSlot('am', 'coaching')" class="px-2 py-0.5 rounded bg-orange-100 hover:bg-orange-200 text-orange-900 font-bold transition cursor-pointer">陪練</button>
+                <button type="button" onclick="overrideActiveDetailSlot('am', 'mission')" class="px-2 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold transition cursor-pointer">任務</button>
+                <button type="button" onclick="overrideActiveDetailSlot('am', 'leave')" class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold transition cursor-pointer">休假</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <span class="font-bold text-slate-700 shrink-0">🌇 下午：</span>
+              <div class="flex items-center gap-1 flex-wrap justify-end">
+                <button type="button" onclick="overrideActiveDetailSlot('pm', 'free')" class="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold transition cursor-pointer">可派</button>
+                <button type="button" onclick="overrideActiveDetailSlot('pm', 'coaching')" class="px-2 py-0.5 rounded bg-orange-100 hover:bg-orange-200 text-orange-900 font-bold transition cursor-pointer">陪練</button>
+                <button type="button" onclick="overrideActiveDetailSlot('pm', 'mission')" class="px-2 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold transition cursor-pointer">任務</button>
+                <button type="button" onclick="overrideActiveDetailSlot('pm', 'leave')" class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold transition cursor-pointer">休假</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+        <button type="button" onclick="closeCellDetailModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+          關閉視窗
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 2: Google Apps Script 雲端同步與連線診斷 ==================== -->
+  <div id="cloud-sync-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeCloudSyncModal()">
+    <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- Header -->
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
+            <i data-lucide="cloud-cog" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold">Google Apps Script 雲端同步與手機免重設</h2>
+            <p class="text-xs text-slate-300">自動抓取雲端《單項陪練課程進度表.xlsx》並支援手機端永久綁定</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeCloudSyncModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- 沙盒環境提醒橫幅 -->
+        <div id="sandbox-warning-box" class="hidden rounded-2xl bg-sky-50 border border-sky-200 p-3.5 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <div class="w-7 h-7 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="info" class="w-4 h-4"></i>
+            </div>
+            <div class="text-xs text-sky-950 leading-relaxed">
+              <p class="font-extrabold">偵測到目前處於預覽視窗或本機檔案環境</p>
+              <p class="mt-0.5 text-sky-800">若下方測試連線遭預覽視窗阻擋，請先輸入網址與密碼並下載「已綁定設定版 HTML」至電腦或手機瀏覽器開啟，或直接使用試算表複製貼上同步。</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pl-9">
+            <button type="button" onclick="downloadStandaloneHtml(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>下載本機／手機用 HTML 檔</span>
+            </button>
+            <button type="button" onclick="closeCloudSyncModal(); openImportModal('paste');" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 text-xs font-bold transition cursor-pointer">
+              <span>📋 改用試算表複製貼上</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. 網址輸入欄 -->
+        <div class="space-y-1.5">
+          <label for="cloud-script-url" class="block text-xs font-bold text-slate-800">
+            1. Apps Script 網頁應用程式網址（必須以 <code class="px-1 py-0.5 bg-slate-100 rounded text-sky-700">/exec</code> 結尾，或貼入含設定碼之專屬連結）
+          </label>
+          <input type="url" id="cloud-script-url" oninput="validateCloudUrlInput()" placeholder="https://script.google.com/macros/s/xxxxx/exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition" />
+          <div id="cloud-url-warning" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800 flex items-center gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
+            <span id="cloud-url-warning-text"></span>
+          </div>
+        </div>
+
+        <!-- 2. 存取密碼 Token -->
+        <div class="space-y-1.5">
+          <label for="cloud-script-token" class="block text-xs font-bold text-slate-800">
+            2. 存取密碼（Token，與 Apps Script 內的 <code class="px-1 py-0.5 bg-slate-100 rounded text-slate-700">SECRET_TOKEN</code> 一致）
+          </label>
+          <div class="relative">
+            <input type="password" id="cloud-script-token" placeholder="例如：skd2026" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition" />
+            <button type="button" onclick="toggleTokenVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" title="顯示/隱藏密碼">
+              <i data-lucide="eye" id="icon-token-eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. 自動同步與 iPhone 手機免重設設定 -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+          <p class="text-xs font-bold text-slate-700">3. 自動同步與 iPhone 手機免重設設定</p>
+          <label class="flex items-start gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="cloud-auto-on-load" checked class="mt-0.5 w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer" />
+            <span class="text-xs text-slate-700 leading-relaxed">
+              <strong>開啟網頁時自動抓檔同步</strong>（每次打開工作站自動比對並載入最新排程）
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="cloud-auto-interval" checked class="mt-0.5 w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer" />
+            <span class="text-xs text-slate-700 leading-relaxed">
+              <strong>每 5 分鐘背景檢查更新</strong>（偵測到雲端 <code class="px-1 py-0.5 bg-slate-200 rounded font-mono text-[11px]">lastUpdated</code> 變更時才重新解析刷新）
+            </span>
+          </label>
+          <div class="pt-2 border-t border-slate-200/80 space-y-2 text-[11px] text-slate-600">
+            <p class="leading-relaxed text-slate-700">
+              <strong>📱 為什麼手機重新開啟會需要重設？</strong>iPhone「檔案 App / LINE」每次開啟本機 HTML 檔皆為獨立隔離環境，會清空瀏覽器暫存。請在輸入網址與密碼後點擊下方按鈕，將<strong>已內建網址與密碼的專屬檔案</strong>傳至手機開啟，即可永久免重設（請勿將含密碼的檔案或專屬連結公開外流）：
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="downloadStandaloneHtml(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-sm transition cursor-pointer">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>下載已綁定設定版 HTML（手機檔案App專用）</span>
+              </button>
+              <button type="button" onclick="copyMobileSyncLink()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold transition cursor-pointer">
+                <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                <span>複製手機免重設專屬連結</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 5 步驟即時診斷終端機 -->
+        <div class="rounded-2xl bg-slate-950 text-slate-200 p-3.5 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <span class="text-[11px] font-bold text-slate-400 ml-1.5">Apps Script 連線即時診斷終端機</span>
+            </div>
+            <button type="button" onclick="clearDiagnosticLog()" class="text-[11px] text-slate-400 hover:text-white cursor-pointer">清除紀錄</button>
+          </div>
+          <div id="diagnostic-terminal-output" class="font-mono text-[11px] leading-relaxed text-emerald-300 max-h-36 overflow-y-auto space-y-1">
+            <div>&gt; 就緒。請輸入 Apps Script 網址與密碼後，點擊「測試連線並顯示診斷紀錄」。</div>
+          </div>
+        </div>
+
+        <!-- 5. Apps Script 程式碼範本摺疊區 -->
+        <details class="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden">
+          <summary class="px-4 py-3 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-100 flex items-center justify-between">
+            <span>📖 查看 Google Apps Script 程式碼範本（已支援輕量更新檢查 metaOnly）</span>
+          </summary>
+          <div class="p-4 pt-2 border-t border-slate-200 space-y-2.5 text-xs text-slate-700">
+            <p class="leading-relaxed">若尚未部署或需更新腳本，請複製以下程式碼貼入 Google Apps Script（記得替換 <code class="px-1 py-0.5 bg-slate-200 rounded font-mono">SECRET_TOKEN</code> 與 <code class="px-1 py-0.5 bg-slate-200 rounded font-mono">FILE_ID</code>），並選擇<strong>「部署 → 管理部署作業 → 編輯 → 版本選『新版本』→ 部署」</strong>（執行身分選「我」、誰可以存取選「所有人」）：</p>
+            <pre id="gas-template-code" class="bg-slate-900 text-sky-200 p-3 rounded-xl font-mono text-[11px] overflow-x-auto leading-relaxed">function doGet(e) {
+  var SECRET_TOKEN = "請設定你的存取密碼";
+  if (!e || e.parameter.token !== SECRET_TOKEN) {
+    return buildResponse(e, { error: "密碼錯誤，請檢查 token 設定" });
+  }
+
+  var FILE_ID = "請填入你的Google雲端Excel檔案ID";
+  var file = DriveApp.getFileById(FILE_ID);
+  var payload = {
+    fileName: file.getName(),
+    lastUpdated: file.getLastUpdated().toISOString()
+  };
+
+  if (e.parameter.metaOnly !== "1") {
+    payload.base64 = Utilities.base64Encode(file.getBlob().getBytes());
+  }
+  return buildResponse(e, payload);
+}
+
+function buildResponse(e, obj) {
+  var jsonStr = JSON.stringify(obj);
+  if (e && e.parameter && e.parameter.callback) {
+    return ContentService.createTextOutput(e.parameter.callback + "(" + jsonStr + ");")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(jsonStr)
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+            <button type="button" onclick="copyGasTemplateCode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition cursor-pointer">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>一鍵複製新版程式碼</span>
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="resetCloudSyncDefaults()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>恢復預設</span>
+        </button>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="closeCloudSyncModal()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition cursor-pointer">
+            取消
+          </button>
+          <button type="button" onclick="runDiagnosticTest()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition cursor-pointer">
+            <i data-lucide="terminal" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span>測試連線並顯示診斷紀錄</span>
+          </button>
+          <button type="button" onclick="saveAndSyncCloudConfig()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+            <span>儲存並同步</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 3: 匯入 Excel 或複製貼上試算表 ==================== -->
+  <div id="import-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeImportModal()">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold">匯入《單項陪練課程進度表》</h2>
+          <p class="text-xs text-slate-300 mt-0.5">支援上傳 .xlsx / .csv 檔案，或直接從 Google 試算表全選複製貼上</p>
+        </div>
+        <button type="button" onclick="closeImportModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 分頁切換 -->
+      <div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+        <button type="button" id="tab-btn-upload" onclick="switchImportTab('upload')" class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-sky-600 text-sky-700 cursor-pointer">
+          📂 上傳 Excel / CSV 檔
+        </button>
+        <button type="button" id="tab-btn-paste" onclick="switchImportTab('paste')" class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+          📋 試算表複製貼上（免設定）
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Tab 1: 上傳檔案 -->
+        <div id="import-panel-upload" class="space-y-3">
+          <label for="excel-file-input" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-sky-500 bg-slate-50 hover:bg-sky-50/40 rounded-2xl p-8 text-center cursor-pointer transition">
+            <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mb-3">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-extrabold text-slate-800">點擊選取《單項陪練課程進度表.xlsx》</p>
+            <p class="text-xs text-slate-500 mt-1">支援 .xlsx、.xls、.csv 格式，自動辨識教官排程工作表</p>
+            <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleExcelFileSelect(event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Tab 2: 複製貼上 -->
+        <div id="import-panel-paste" class="hidden space-y-3">
+          <p class="text-xs text-slate-600 leading-relaxed">
+            在 Google 雲端硬碟開啟《單項陪練課程進度表.xlsx》檢視畫面時，按 <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono">Ctrl+A</kbd> 全選、<kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono">Ctrl+C</kbd> 複製後貼入下方文字框（已支援儲存格內多行換行）：
+          </p>
+          <textarea id="paste-sheet-textarea" rows="7" placeholder="請在此貼上從 Google 試算表或 Excel 複製的儲存格內容..." class="w-full p-3 rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="parsePastedSheetText()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm cursor-pointer">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>立即解析貼上內容</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <button type="button" onclick="restoreBuiltInBaseline()" class="text-xs font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer">
+          還原為內建 11–12 月基準班表
+        </button>
+        <button type="button" onclick="closeImportModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 4: iPhone 加入主畫面自訂桌面圖示 ==================== -->
+  <div id="app-icon-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeAppIconModal()">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold">自訂 iPhone 手機桌面圖示與全螢幕安裝檔</h2>
+          <p class="text-xs text-slate-300 mt-0.5">支援全螢幕獨立 App 模式（隱藏底部網址列）與動態島滿版適配</p>
+        </div>
+        <button type="button" onclick="closeAppIconModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- 預覽區 -->
+        <div class="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <div class="flex flex-col items-center shrink-0">
+            <canvas id="app-icon-preview-canvas" width="180" height="180" class="w-16 h-16 rounded-2xl shadow-md border border-slate-200"></canvas>
+            <span id="app-icon-preview-name" class="text-[11px] font-bold text-slate-700 mt-1.5 max-w-[76px] truncate">航務派遣</span>
+          </div>
+          <div class="text-xs text-slate-600 space-y-1.5">
+            <p class="font-extrabold text-slate-800">即時桌面圖示預覽</p>
+            <p class="leading-relaxed">設定完成後，建議點擊下方<strong>「套用並下載手機專用 HTML」</strong>（會將自訂圖示、名稱與雲端設定完整封裝進檔案），或部署至 GitHub Pages 後產生 `.mobileconfig` 安裝檔。</p>
+            <button type="button" onclick="resetAppIconConfig()" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer">
+              恢復預設無人機圖示
+            </button>
+          </div>
+        </div>
+
+        <!-- 桌面名稱與徽章文字 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">桌面顯示名稱</label>
+            <input type="text" id="icon-app-title" value="航務派遣" maxlength="10" oninput="renderAppIconPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">圖示內文字（最多 4 字）</label>
+            <input type="text" id="icon-badge-text" value="UAV" maxlength="4" oninput="renderAppIconPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase" />
+          </div>
+        </div>
+
+        <!-- 背景色系與上傳自訂 Logo -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">圖示背景色系</label>
+            <select id="icon-bg-theme" onchange="renderAppIconPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+              <option value="sky">航務海空藍（預設）</option>
+              <option value="emerald">空域翡翠綠</option>
+              <option value="amber">飛行警戒琥珀橘</option>
+              <option value="slate">夜間戰術深岩灰</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">或上傳公司 Logo 圖片</label>
+            <label class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-slate-300 hover:border-sky-500 bg-slate-50 hover:bg-sky-50 text-xs font-bold text-slate-700 cursor-pointer transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-sky-600"></i>
+              <span>選擇相簿／圖片檔</span>
+              <input type="file" accept="image/*" onchange="handleCustomIconImage(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 套用圖示與下載手機專用 HTML -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="saveIconAndDownloadHtml()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>套用並下載手機專用 HTML</span>
+          </button>
+          <button type="button" onclick="saveAndApplyAppIcon(false)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition cursor-pointer">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <span>僅套用至目前網頁</span>
+          </button>
+        </div>
+
+        <!-- 一鍵產出 iPhone 桌面安裝檔 (.mobileconfig) -->
+        <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-extrabold">📲</span>
+            <p class="text-xs font-extrabold text-indigo-950">一鍵產出 iPhone 桌面安裝檔（.mobileconfig 描述檔）</p>
+          </div>
+          <p class="text-[11px] text-indigo-900 leading-relaxed">
+            將您上傳此工作站的公開 <code class="px-1 py-0.5 bg-white rounded border border-indigo-200 font-mono">https://</code> 網址貼入下方（例如 GitHub Pages、Netlify 或 Tiiny.host 網址），即可產出全螢幕無底部網址列的 iOS 桌面 App 安裝檔：
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-indigo-950 mb-1">公開網頁託管網址（https://）</label>
+              <input type="url" id="mobileconfig-target-url" oninput="validateMobileConfigUrl()" placeholder="https://username.github.io/uav-dispatch/" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-950 mb-1">開啟顯示模式</label>
+              <select id="icon-open-mode" class="w-full px-2.5 py-2 rounded-xl border border-indigo-200 bg-white text-xs font-bold text-slate-800">
+                <option value="fullscreen">全螢幕無網址列（推薦）</option>
+                <option value="safari">Safari 分頁開啟</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="mobileconfig-url-warning" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] text-rose-800 flex items-start gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+            <span id="mobileconfig-url-warning-text"></span>
+          </div>
+
+          <button type="button" onclick="downloadMobileConfig()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm transition cursor-pointer">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span>一鍵下載 iPhone 桌面安裝檔 (.mobileconfig)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+        <button type="button" onclick="closeAppIconModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 浮動通知提示容器 ==================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
+
+  <script>
+    // ============================================================================
+    // 1. 沙盒安全儲存層（支援記憶體、localStorage 與 Cookie 三重備援）
+    // ============================================================================
+    const memoryStore = {};
+    const safeStorage = {
+      getItem(key) {
+        if (memoryStore[key] !== undefined) return memoryStore[key];
+        try {
+          const val = window.localStorage.getItem(key);
+          if (val !== null) {
+            memoryStore[key] = val;
+            return val;
+          }
+        } catch (e) {}
+        try {
+          const cookiePrefix = encodeURIComponent(key) + '=';
+          const parts = document.cookie.split(';');
+          for (let i = 0; i < parts.length; i++) {
+            const c = parts[i].trim();
+            if (c.indexOf(cookiePrefix) === 0) {
+              const decoded = decodeURIComponent(c.substring(cookiePrefix.length));
+              memoryStore[key] = decoded;
+              return decoded;
+            }
+          }
+        } catch (e) {}
+        return null;
+      },
+      setItem(key, value) {
+        const strVal = String(value);
+        memoryStore[key] = strVal;
+        try {
+          window.localStorage.setItem(key, strVal);
+        } catch (e) {}
+        try {
+          if (strVal.length < 3500) {
+            const expires = new Date(Date.now() + 365 * 86400 * 1000).toUTCString();
+            document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(strVal)}; expires=${expires}; path=/; SameSite=Lax`;
+          }
+        } catch (e) {}
+      },
+      removeItem(key) {
+        delete memoryStore[key];
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {}
+        try {
+          document.cookie = `${encodeURIComponent(key)}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+        } catch (e) {}
+      }
+    };
+
+    const STORAGE_KEYS = {
+      CLOUD_CONFIG: 'uav_dispatch_cloud_cfg_v4',
+      SCHEDULE_CACHE: 'uav_dispatch_sched_cache_v4',
+      MANUAL_OVERRIDES: 'uav_dispatch_manual_overrides_v1',
+      APP_ICON_CONFIG: 'uav_dispatch_icon_cfg_v4',
+      SYNC_INFO_DISMISSED: 'uav_dispatch_sync_info_dismissed_v4'
+    };
+
+    function safeJsonForScriptTag(obj) {
+      return JSON.stringify(obj).replace(/<\//g, '<\\/');
+    }
+
+    function downloadStandaloneHtml(requireCloudUrl = false) {
+      const urlInputEl = document.getElementById('cloud-script-url');
+      const tokenInputEl = document.getElementById('cloud-script-token');
+      const autoOnLoadEl = document.getElementById('cloud-auto-on-load');
+      const autoIntervalEl = document.getElementById('cloud-auto-interval');
+
+      const draftUrl = (urlInputEl?.value || cloudConfig.scriptUrl || '').trim();
+      const draftToken = (tokenInputEl?.value || cloudConfig.token || '').trim();
+      const draftAutoOnLoad = autoOnLoadEl ? autoOnLoadEl.checked : cloudConfig.autoOnLoad !== false;
+      const draftAutoInterval = autoIntervalEl ? autoIntervalEl.checked : cloudConfig.autoInterval !== false;
+
+      if (requireCloudUrl && !draftUrl) {
+        showToast('請先在上方第 1 欄輸入 Apps Script 網址（/exec 結尾），再點擊下載！', 'warning');
+        if (urlInputEl) urlInputEl.focus();
+        return;
+      }
+
+      if (draftUrl) {
+        cloudConfig.scriptUrl = draftUrl;
+        cloudConfig.token = draftToken;
+        cloudConfig.autoOnLoad = draftAutoOnLoad;
+        cloudConfig.autoInterval = draftAutoInterval;
+        saveCloudSyncConfig();
+      }
+
+      const cfgToEmbed = {
+        ...cloudConfig,
+        scriptUrl: draftUrl || cloudConfig.scriptUrl,
+        token: draftToken || cloudConfig.token,
+        autoOnLoad: draftAutoOnLoad,
+        autoInterval: draftAutoInterval
+      };
+
+      const iconCfg = loadAppIconConfig();
+      const iconDataUrl = generateIconDataUrl(iconCfg);
+
+      // 複製 DOM 並強制清理暫存與彈窗狀態，確保下載檔乾淨開啟
+      const clonedRoot = document.documentElement.cloneNode(true);
+
+      ['cell-detail-modal', 'cloud-sync-modal', 'import-modal', 'app-icon-modal', 'drag-drop-overlay'].forEach(id => {
+        const modalEl = clonedRoot.querySelector(`#${id}`);
+        if (modalEl) {
+          modalEl.classList.add('hidden');
+          modalEl.classList.remove('flex');
+        }
+      });
+
+      const toastBox = clonedRoot.querySelector('#toast-container');
+      if (toastBox) toastBox.innerHTML = '';
+
+      const theadEl = clonedRoot.querySelector('#matrix-thead');
+      if (theadEl) theadEl.innerHTML = '';
+
+      const tbodyEl = clonedRoot.querySelector('#matrix-tbody');
+      if (tbodyEl) tbodyEl.innerHTML = '';
+
+      const rawBar = clonedRoot.querySelector('#focus-raw-preview-bar');
+      if (rawBar) rawBar.classList.add('hidden');
+
+      const termEl = clonedRoot.querySelector('#diagnostic-terminal-output');
+      if (termEl) {
+        termEl.innerHTML = '<div>&gt; 就緒。請輸入 Apps Script 網址與密碼後，點擊「測試連線並顯示診斷紀錄」。</div>';
+      }
+
+      const syncInfoBox = clonedRoot.querySelector('#header-sync-info-box');
+      if (syncInfoBox) syncInfoBox.classList.add('hidden');
+
+      const showSyncBtn = clonedRoot.querySelector('#btn-show-sync-info');
+      if (showSyncBtn) showSyncBtn.classList.remove('hidden');
+
+      const embCloudScript = clonedRoot.querySelector('#embedded-cloud-config');
+      if (embCloudScript) {
+        embCloudScript.textContent = safeJsonForScriptTag(cfgToEmbed);
+      }
+
+      const embIconScript = clonedRoot.querySelector('#embedded-icon-config');
+      if (embIconScript) {
+        embIconScript.textContent = safeJsonForScriptTag(iconCfg);
+      }
+
+      const metaTitle = clonedRoot.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (metaTitle) metaTitle.setAttribute('content', iconCfg.appTitle || '航務派遣');
+
+      const appleIconLink = clonedRoot.querySelector('#dynamic-apple-touch-icon');
+      if (appleIconLink) appleIconLink.setAttribute('href', iconDataUrl);
+
+      const favIconLink = clonedRoot.querySelector('#dynamic-favicon');
+      if (favIconLink) favIconLink.setAttribute('href', iconDataUrl);
+
+      const htmlStr = '<!DOCTYPE html>\n' + clonedRoot.outerHTML;
+      const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${iconCfg.appTitle || '航務派遣'}_雲端同步版.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下載「手機免重設版 HTML」（已內嵌雲端設定與自訂圖示）！', 'success');
+    }
+
+    // ============================================================================
+    // 2. 日期與環境偵測工具
+    // ============================================================================
+    const WEEKDAY_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+
+    function getSystemTodayYMD() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseYMDLocal(ymd) {
+      const [y, m, d] = String(ymd).split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function isValidCalendarYMD(y, m, d) {
+      if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(y, m - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    }
+
+    function addDaysYMD(ymd, deltaDays) {
+      const dt = parseYMDLocal(ymd);
+      dt.setDate(dt.getDate() + deltaDays);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getWeekdayZh(ymd) {
+      return WEEKDAY_ZH[parseYMDLocal(ymd).getDay()];
+    }
+
+    function formatShortMD(ymd) {
+      const [, m, d] = String(ymd).split('-');
+      return `${m}/${d}`;
+    }
+
+    function refreshIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) {}
+    }
+
+    function isSandboxOrLocalFile() {
+      const proto = window.location.protocol || '';
+      const host = window.location.hostname || '';
+      if (proto === 'file:' || proto === 'blob:' || proto === 'about:') return true;
+      if (window.self !== window.top) return true;
+      if (!host || host === 'localhost' || host.includes('googleusercontent') || host.includes('webcontainer')) {
+        return true;
+      }
+      return false;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+        error: 'bg-rose-900 text-rose-50 border-rose-700',
+        warning: 'bg-amber-900 text-amber-50 border-amber-700',
+        info: 'bg-slate-900 text-slate-50 border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold leading-relaxed transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3800);
+    }
+
+    // ============================================================================
+    // 3. 航務人員名冊與全局狀態變數
+    // ============================================================================
+    const PERSONNEL = [
+      {
+        id: 'xiange',
+        shortName: '獻哥',
+        fullName: '獻哥（黃況獻）',
+        role: 'pilot',
+        roleLabel: '主飛手',
+        base: '北部・全區機動',
+        specialty: '大型專案測繪、考官級教官、跨區任務',
+        aliases: ['獻哥', '黃況獻', '況獻']
+      },
+      {
+        id: 'junyu',
+        shortName: '俊宇哥',
+        fullName: '俊宇哥（陳俊宇）',
+        role: 'pilot',
+        roleLabel: '主飛手',
+        base: '中部・全區機動',
+        specialty: '水利測繪、民航局術科陪考、高難度外勤',
+        aliases: ['俊宇哥', '陳俊宇', '俊宇']
+      },
+      {
+        id: 'mingyu',
+        shortName: '林銘裕',
+        fullName: '林銘裕',
+        role: 'pilot',
+        roleLabel: '主飛手',
+        base: '南部・高雄駐點',
+        specialty: '南部商業空拍、團體班教學、南部陪考',
+        aliases: ['林銘裕', '銘裕']
+      },
+      {
+        id: 'zixun',
+        shortName: '劉子熏',
+        fullName: '劉子熏',
+        role: 'pilot',
+        roleLabel: '主飛手',
+        base: '北部・桃園駐點',
+        specialty: '北部單項陪練、桃園團班、北部陪考',
+        aliases: ['劉子熏', '子熏']
+      },
+      {
+        id: 'zhengjie',
+        shortName: '政傑',
+        fullName: '政傑（黃政傑）',
+        role: 'pilot',
+        roleLabel: '主飛手',
+        base: '中北部・機動',
+        specialty: '外勤支援、代課機動（每週四固定不排上課）',
+        aliases: ['政傑', '黃政傑']
+      },
+      {
+        id: 'jiaqing',
+        shortName: '蔡佳磬',
+        fullName: '蔡佳磬',
+        role: 'copilot',
+        roleLabel: '副手・塔台',
+        base: '南部・專案副手',
+        specialty: '南部外勤副手、空域觀察員、器材整備',
+        aliases: ['蔡佳磬', '佳磬']
+      },
+      {
+        id: 'celine',
+        shortName: 'Celine',
+        fullName: 'Celine',
+        role: 'copilot',
+        roleLabel: '副手・塔台',
+        base: '北部・空域／塔台',
+        specialty: '空域申請協調、塔台通訊聯繫、現場副手',
+        aliases: ['Celine', 'celine', 'CELINE']
+      }
+    ];
+
+    let TODAY_YMD = getSystemTodayYMD();
+    let focusDate = TODAY_YMD;
+    let currentRange = 14;
+    let currentRoleFilter = 'all';
+    let currentSlotFilter = 'all';
+    let scheduleMap = {};
+    let manualOverrides = {};
+    let activeDetailModal = null;
+
+    // ============================================================================
+    // 4. 半日排程資料建構器、手動微調疊加層與內建基準資料（11/24–12/31）
+    // ============================================================================
+    function slotFree(label = '無排程', windowHint = '此時段無排程，可直接派遣外勤任務', items = [], isManual = false) {
+      return { status: 'free', label, windowHint, items, isManual };
+    }
+
+    function slotCoach(label, windowHint, items = [], isManual = false) {
+      return { status: 'coaching', label, windowHint, items, isManual };
+    }
+
+    function slotMission(label, windowHint, items = [], isManual = false) {
+      return { status: 'mission', label, windowHint, items, isManual };
+    }
+
+    function slotLeave(label = '休假', windowHint = '當日排休／請假', isManual = false) {
+      return { status: 'leave', label, windowHint, items: [{ type: '休假', time: '全日', location: '-', title: label }], isManual };
+    }
+
+    function slotThu() {
+      return {
+        status: 'thu_block',
+        label: '週四不排課',
+        windowHint: '試算表註記「政傑不可排上課」，外勤任務可先聯繫確認',
+        items: [{ type: '備註', time: '週四', location: '-', title: '政傑不可排上課（外勤需先確認）' }],
+        isManual: false
+      };
+    }
+
+    function createDefaultPersonDayRecord(dateStr, personId) {
+      const isThu = getWeekdayZh(dateStr) === '四';
+      if (personId === 'zhengjie' && isThu) {
+        return { am: slotThu(), pm: slotThu() };
+      }
+      return {
+        am: slotFree('無排程', '上午時段（08:00–12:30）無排程，可直接派遣'),
+        pm: slotFree('無排程', '下午時段（12:30–18:00）無排程，可直接派遣')
+      };
+    }
+
+    function getEffectiveDayRecord(dateStr, personId) {
+      const baseRec = (scheduleMap[dateStr] && scheduleMap[dateStr][personId])
+        ? scheduleMap[dateStr][personId]
+        : createDefaultPersonDayRecord(dateStr, personId);
+      const ov = manualOverrides[dateStr] && manualOverrides[dateStr][personId];
+      if (!ov) return baseRec;
+      return {
+        am: ov.am ? { ...ov.am, isManual: true } : baseRec.am,
+        pm: ov.pm ? { ...ov.pm, isManual: true } : baseRec.pm
+      };
+    }
+
+    function hasManualOverride(dateStr, personId) {
+      const ov = manualOverrides[dateStr] && manualOverrides[dateStr][personId];
+      return !!(ov && (ov.am || ov.pm));
+    }
+
+    function loadManualOverridesFromStorage() {
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEYS.MANUAL_OVERRIDES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            manualOverrides = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      manualOverrides = {};
+    }
+
+    function saveManualOverridesToStorage() {
+      try {
+        safeStorage.setItem(STORAGE_KEYS.MANUAL_OVERRIDES, JSON.stringify(manualOverrides));
+      } catch (e) {}
+    }
+
+    function buildDefaultBaselineSchedule() {
+      const map = {};
+      const start = '2026-11-24';
+      const end = '2026-12-31';
+
+      for (let d = start; d <= end; d = addDaysYMD(d, 1)) {
+        map[d] = {};
+        PERSONNEL.forEach(p => {
+          map[d][p.id] = createDefaultPersonDayRecord(d, p.id);
+        });
+      }
+
+      const setLiujia = (dates) => {
+        dates.forEach(d => {
+          if (!map[d]) return;
+          const item = [{ type: '任務', time: '09:00–16:00', location: '台南官田', title: '工研院－烏山頭水庫及六甲坑' }];
+          map[d].xiange = {
+            am: slotMission('09:00 六甲坑', '上午外勤任務（09:00–16:00 台南官田）', item),
+            pm: slotMission('09:00 六甲坑', '下午外勤任務（09:00–16:00 台南官田）', item)
+          };
+          map[d].junyu = {
+            am: slotMission('09:00 六甲坑', '上午外勤任務（09:00–16:00 台南官田）', item),
+            pm: slotMission('09:00 六甲坑', '下午外勤任務（09:00–16:00 台南官田）', item)
+          };
+        });
+      };
+
+      setLiujia([
+        '2026-11-24', '2026-11-27', '2026-11-29',
+        '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04',
+        '2026-12-06', '2026-12-07', '2026-12-09', '2026-12-10',
+        '2026-12-13', '2026-12-16', '2026-12-18', '2026-12-20',
+        '2026-12-22', '2026-12-23'
+      ]);
+
+      // 11/24 (二)
+      map['2026-11-24'].mingyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-11-24'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+      map['2026-11-24'].zixun.am = slotFree('原台北課取消', '原訂 10:40–12:10 台北王一樵課程已取消，上午可派', [
+        { type: '備註', time: '10:40–12:10', location: '台北', title: '王一樵單項陪練（已取消釋出）' }
+      ]);
+
+      // 11/25 (三)
+      map['2026-11-25'].xiange = {
+        am: slotMission('09:00 六甲坑', '上午外勤任務（09:00–16:00）', [{ type: '任務', time: '09:00–16:00', location: '台南官田', title: '工研院－烏山頭水庫及六甲坑' }]),
+        pm: slotMission('09:00 六甲坑', '下午外勤任務（09:00–16:00）', [{ type: '任務', time: '09:00–16:00', location: '台南官田', title: '工研院－烏山頭水庫及六甲坑' }])
+      };
+      map['2026-11-25'].junyu = {
+        am: slotCoach('上午陪練', '上午單項陪練（12:10 結束）', [{ type: '陪練', time: '09:00–12:10', location: '中部', title: '上午單項陪練課程' }]),
+        pm: slotFree('12:10後可派', '12:10 後無排程，下午可直接派遣')
+      };
+      map['2026-11-25'].zhengjie = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可支援短程任務'),
+        pm: slotCoach('13:00 下午課', '下午教學／陪練（13:00 起）', [{ type: '陪練', time: '13:00–17:00', location: '中北部', title: '下午陪練課程' }])
+      };
+      map['2026-11-25'].mingyu = {
+        am: slotMission('11:00 京城案', '11:00 起高雄京城新案補拍', [{ type: '任務', time: '11:00–17:00', location: '高雄', title: '高雄京城新案補拍' }]),
+        pm: slotMission('11:00 京城案', '下午高雄京城新案補拍', [{ type: '任務', time: '11:00–17:00', location: '高雄', title: '高雄京城新案補拍' }])
+      };
+      map['2026-11-25'].jiaqing = {
+        am: slotMission('11:00 京城案', '11:00 起高雄京城新案補拍副手', [{ type: '任務', time: '11:00–17:00', location: '高雄', title: '高雄京城新案補拍（副手）' }]),
+        pm: slotMission('11:00 京城案', '下午高雄京城新案補拍副手', [{ type: '任務', time: '11:00–17:00', location: '高雄', title: '高雄京城新案補拍（副手）' }])
+      };
+
+      // 11/26 (四)
+      ['junyu', 'mingyu', 'jiaqing', 'zixun'].forEach(id => {
+        map['2026-11-26'][id] = { am: slotLeave(), pm: slotLeave() };
+      });
+
+      // 11/27 (五)
+      map['2026-11-27'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-11-27'].mingyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-11-27'].zhengjie = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 下午課', '下午單項陪練（13:00 起）', [{ type: '陪練', time: '13:00–17:00', location: '中北部', title: '下午陪練課程' }])
+      };
+
+      // 11/28 (六) 選舉日
+      ['junyu', 'zixun', 'mingyu', 'jiaqing'].forEach(id => {
+        map['2026-11-28'][id] = { am: slotLeave('選舉日休假'), pm: slotLeave('選舉日休假') };
+      });
+
+      // 11/29 (日)
+      map['2026-11-29'].zixun = {
+        am: slotCoach('上午陪練', '上午單項陪練（12:00 結束）', [{ type: '陪練', time: '09:00–12:00', location: '北部', title: '上午單項陪練' }]),
+        pm: slotFree('12:00後可派', '12:00 後無排程，下午可直接派遣')
+      };
+      map['2026-11-29'].mingyu = {
+        am: slotCoach('上午高雄課', '上午高雄單項陪練（12:10 結束）', [{ type: '陪練', time: '09:00–12:10', location: '高雄', title: '高雄單項陪練' }]),
+        pm: slotFree('12:10後可派', '12:10 後無排程，下午可直接派遣')
+      };
+
+      // 11/30 (一)
+      map['2026-11-30'].xiange = {
+        am: slotCoach('09:00 華中橋', '上午華中橋課程（09:00–10:30）', [{ type: '陪練', time: '09:00–10:30', location: '華中橋', title: '09:00–10:30 華中橋課程' }]),
+        pm: slotFree('10:30後可派', '10:30 後無排程，下午時段可直接派遣')
+      };
+      map['2026-11-30'].junyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-11-30'].zixun = {
+        am: slotCoach('華中橋上課', '上午華中橋單項陪練', [{ type: '陪練', time: '09:00–12:00', location: '華中橋', title: '華中橋單項陪練' }]),
+        pm: slotCoach('新店陪考', '下午民航局新店陪考', [{ type: '陪考', time: '13:30–17:00', location: '新店', title: '民航局新店陪考' }])
+      };
+      map['2026-11-30'].mingyu = {
+        am: slotCoach('高雄團班', '上午高雄團體班', [{ type: '陪練', time: '09:00–14:30', location: '高雄', title: '高雄團體班（至 14:30）' }]),
+        pm: slotCoach('高雄團班至14:30', '高雄團體班至 14:30 結束', [{ type: '陪練', time: '09:00–14:30', location: '高雄', title: '高雄團體班（至 14:30）' }])
+      };
+
+      // 12/01 (二)
+      map['2026-12-01'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-01'].mingyu = {
+        am: slotMission('06:00 高雄京城', '清晨至下午高雄京城新案補拍（06:00–14:00）', [{ type: '任務', time: '06:00–14:00', location: '高雄', title: '高雄京城新案補拍' }]),
+        pm: slotMission('06:00 高雄京城', '高雄京城新案補拍至 14:00 結束', [{ type: '任務', time: '06:00–14:00', location: '高雄', title: '高雄京城新案補拍（14:00後可彈性支援）' }])
+      };
+      map['2026-12-01'].jiaqing = {
+        am: slotMission('06:00 高雄京城', '清晨至下午高雄京城新案補拍副手（06:00–14:00）', [{ type: '任務', time: '06:00–14:00', location: '高雄', title: '高雄京城新案補拍（副手）' }]),
+        pm: slotMission('06:00 高雄京城', '高雄京城新案補拍副手至 14:00', [{ type: '任務', time: '06:00–14:00', location: '高雄', title: '高雄京城新案補拍（副手）' }])
+      };
+
+      // 12/02 (三)
+      map['2026-12-02'].mingyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-02'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-02'].zixun = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 下午課', '下午單項陪練（13:00 起）', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '下午單項陪練' }])
+      };
+      map['2026-12-02'].zhengjie = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 下午課', '下午單項陪練（13:00 起）', [{ type: '陪練', time: '13:00–17:00', location: '中北部', title: '下午單項陪練' }])
+      };
+
+      // 12/03 (四)
+      map['2026-12-03'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-03'].mingyu = {
+        am: slotMission('11:00 京城案', '11:00–14:00 高雄京城案補拍', [{ type: '任務', time: '11:00–14:00', location: '高雄', title: '高雄京城新案補拍' }]),
+        pm: slotMission('11:00 京城案', '11:00–14:00 高雄京城案補拍（14:00後可彈性支援）', [{ type: '任務', time: '11:00–14:00', location: '高雄', title: '高雄京城新案補拍' }])
+      };
+      map['2026-12-03'].jiaqing = {
+        am: slotMission('11:00 京城案', '11:00–14:00 高雄京城案副手', [{ type: '任務', time: '11:00–14:00', location: '高雄', title: '高雄京城新案補拍（副手）' }]),
+        pm: slotMission('11:00 京城案', '11:00–14:00 高雄京城案副手', [{ type: '任務', time: '11:00–14:00', location: '高雄', title: '高雄京城新案補拍（副手）' }])
+      };
+
+      // 12/04 (五)
+      map['2026-12-04'].mingyu = {
+        am: slotCoach('高雄團班', '全天高雄團體班', [{ type: '陪練', time: '09:00–16:30', location: '高雄', title: '高雄團體班' }]),
+        pm: slotCoach('高雄團班', '全天高雄團體班', [{ type: '陪練', time: '09:00–16:30', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/05 (六)
+      map['2026-12-05'].junyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-05'].zixun = {
+        am: slotFree('上午學員請假', '10:40–12:10 學員請假釋出，13:00 前可派', [{ type: '備註', time: '10:40–12:10', location: '桃園', title: '學員許志行請假（上午可派）' }]),
+        pm: slotCoach('13:00 桃園團班', '下午桃園團體班', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園團體班' }])
+      };
+      map['2026-12-05'].mingyu = {
+        am: slotCoach('高雄團班', '高雄團體班至 14:30', [{ type: '陪練', time: '09:00–14:30', location: '高雄', title: '高雄團體班' }]),
+        pm: slotCoach('高雄團班至14:30', '高雄團體班至 14:30 結束', [{ type: '陪練', time: '09:00–14:30', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/06 (日)
+      map['2026-12-06'].mingyu = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 高雄陪練', '下午高雄單項陪練', [{ type: '陪練', time: '13:00–17:00', location: '高雄', title: '高雄單項陪練' }])
+      };
+
+      // 12/07 (一)
+      map['2026-12-07'].zixun = { am: slotLeave(), pm: slotLeave() };
+
+      // 12/08 (二)
+      map['2026-12-08'].junyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-08'].zixun = {
+        am: slotCoach('楊梅上課', '上午楊梅上課＋中國科大陪考', [{ type: '陪考', time: '09:00–13:30', location: '楊梅/中國科大', title: '楊梅上課＋中國科大陪考' }]),
+        pm: slotCoach('中國科大陪考', '陪考至 13:30 結束', [{ type: '陪考', time: '10:30–13:30', location: '中國科大', title: '中國科大陪考' }])
+      };
+      map['2026-12-08'].mingyu = {
+        am: slotLeave('休假(下午團班)'),
+        pm: slotCoach('下午高雄團班', '下午支援高雄團體班', [{ type: '陪練', time: '13:30–17:00', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/09 (三)
+      map['2026-12-09'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+
+      // 12/10 (四)
+      map['2026-12-10'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-10'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-10'].mingyu = {
+        am: slotLeave('休假(下午團班)'),
+        pm: slotCoach('下午高雄團班', '下午支援高雄團體班', [{ type: '陪練', time: '13:30–17:00', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/11 (五)
+      map['2026-12-11'].junyu = {
+        am: slotCoach('上午陪練', '上午課程（10:30 結束）', [{ type: '陪練', time: '09:00–10:30', location: '中部', title: '上午單項陪練' }]),
+        pm: slotFree('10:30後可派', '10:30 後無排程，下午可直接派遣')
+      };
+      map['2026-12-11'].mingyu = {
+        am: slotCoach('上午高雄陪考', '上午高雄民航局陪考', [{ type: '陪考', time: '08:30–12:00', location: '高雄', title: '高雄民航局陪考' }]),
+        pm: slotFree('12:00後可派', '12:00 後無排程，下午可直接派遣')
+      };
+      map['2026-12-11'].zixun = {
+        am: slotCoach('桃園上課', '上午桃園單項陪練', [{ type: '陪練', time: '09:00–12:00', location: '桃園', title: '桃園單項陪練' }]),
+        pm: slotCoach('東南科大陪考', '下午東南科大陪考', [{ type: '陪考', time: '13:00–17:00', location: '東南科大', title: '東南科大陪考' }])
+      };
+
+      // 12/12 (六)
+      ['junyu', 'mingyu', 'jiaqing'].forEach(id => {
+        map['2026-12-12'][id] = { am: slotLeave(), pm: slotLeave() };
+      });
+
+      // 12/13 (日)
+      map['2026-12-13'].zixun = {
+        am: slotCoach('上午陪練', '上午課程（10:30 結束）', [{ type: '陪練', time: '09:00–10:30', location: '北部', title: '上午單項陪練' }]),
+        pm: slotFree('10:30後可派', '10:30 後無排程，下午可直接派遣')
+      };
+
+      // 12/14 (一)
+      map['2026-12-14'].mingyu = {
+        am: slotCoach('早場高雄課', '早場高雄課（10:30 結束）', [{ type: '陪練', time: '09:00–10:30', location: '高雄', title: '早場高雄陪練' }]),
+        pm: slotCoach('14:40 高雄課', '10:30–14:40 期間空檔，14:40 高雄團班', [{ type: '陪練', time: '14:40–17:00', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/15 (二)
+      map['2026-12-15'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-15'].junyu = {
+        am: slotCoach('上午弘光陪考', '上午弘光科大陪考（11:00 結束）', [{ type: '陪考', time: '08:30–11:00', location: '弘光', title: '弘光科大陪考' }]),
+        pm: slotFree('11:00後可派', '下午兩場陪考已取消，11:00 後可派遣', [{ type: '備註', time: '下午', location: '弘光', title: '下午兩場陪考已取消' }])
+      };
+      map['2026-12-15'].mingyu = {
+        am: slotLeave('休假(下午團班)'),
+        pm: slotCoach('下午高雄團班', '下午支援高雄團體班', [{ type: '陪練', time: '13:30–17:00', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/16 (三)
+      map['2026-12-16'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-16'].zixun = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 下午課', '下午桃園單項陪練', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園單項陪練' }])
+      };
+
+      // 12/17 (四)
+      ['junyu', 'mingyu', 'jiaqing'].forEach(id => {
+        map['2026-12-17'][id] = { am: slotLeave(), pm: slotLeave() };
+      });
+      map['2026-12-17'].zixun = {
+        am: slotCoach('上午陪練', '上午課程（12:10 結束）', [{ type: '陪練', time: '09:00–12:10', location: '北部', title: '上午單項陪練' }]),
+        pm: slotFree('12:10後可派', '12:10 後無排程，下午可直接派遣')
+      };
+
+      // 12/18 (五)
+      map['2026-12-18'].zixun = {
+        am: slotCoach('東南科大陪考', '上午東南科大陪考', [{ type: '陪考', time: '08:30–12:00', location: '東南科大', title: '東南科大陪考' }]),
+        pm: slotCoach('桃園團班', '下午桃園團體班', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園團體班' }])
+      };
+      map['2026-12-18'].mingyu = {
+        am: slotFree('14:40前可派', '14:40 前無排程，上午可派遣'),
+        pm: slotCoach('14:40 高雄團班', '14:40 起高雄團體班', [{ type: '陪練', time: '14:40–17:30', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/19 (六)
+      map['2026-12-19'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-19'].mingyu = {
+        am: slotFree('15:40前可派', '15:40 前無排程，上午可派遣'),
+        pm: slotCoach('15:40 高雄課', '15:40 起高雄單項陪練', [{ type: '陪練', time: '15:40–17:30', location: '高雄', title: '高雄單項陪練' }])
+      };
+
+      // 12/20 (日)
+      map['2026-12-20'].mingyu = {
+        am: slotFree('15:40前可派', '15:40 前無排程，上午可派遣'),
+        pm: slotCoach('15:40 高雄課', '15:40 起高雄單項陪練', [{ type: '陪練', time: '15:40–17:30', location: '高雄', title: '高雄單項陪練' }])
+      };
+
+      // 12/21 (一)
+      map['2026-12-21'].zixun = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 桃園團班', '下午桃園團體班', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園團體班' }])
+      };
+      map['2026-12-21'].mingyu = {
+        am: slotFree('14:40前可派', '14:40 前無排程，上午可派遣'),
+        pm: slotCoach('14:40 高雄團班', '14:40 起高雄團體班', [{ type: '陪練', time: '14:40–17:30', location: '高雄', title: '高雄團體班' }])
+      };
+
+      // 12/22 (二)
+      map['2026-12-22'].mingyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-22'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+
+      // 12/23 (三)
+      map['2026-12-23'].zixun = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 下午課', '下午桃園單項陪練', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園單項陪練' }])
+      };
+      map['2026-12-23'].mingyu = {
+        am: slotFree('14:40前可派', '14:40 前無排程，上午可派遣'),
+        pm: slotCoach('14:40 高雄課', '14:40 起高雄單項陪練', [{ type: '陪練', time: '14:40–17:30', location: '高雄', title: '高雄單項陪練' }])
+      };
+
+      // 12/24 (四)
+      map['2026-12-24'].junyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-24'].mingyu = { am: slotLeave(), pm: slotLeave() };
+
+      // 12/25 (五)
+      ['junyu', 'zixun', 'jiaqing'].forEach(id => {
+        map['2026-12-25'][id] = { am: slotLeave(), pm: slotLeave() };
+      });
+      map['2026-12-25'].xiange = {
+        am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+        pm: slotCoach('13:00 桃園代課', '13:00 起桃園代課', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園代課' }])
+      };
+
+      // 12/26 (六)
+      map['2026-12-26'].junyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-26'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-26'].mingyu = {
+        am: slotFree('15:40前可派', '15:40 前無排程，上午可派遣'),
+        pm: slotCoach('15:40 高雄課', '15:40 起高雄單項陪練', [{ type: '陪練', time: '15:40–17:30', location: '高雄', title: '高雄單項陪練' }])
+      };
+
+      // 12/27 (日)
+      map['2026-12-27'].zixun = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-27'].mingyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-27'].zhengjie = {
+        am: slotFree('15:40前可派', '15:40 前無排程，上午可派遣'),
+        pm: slotCoach('15:40 下午課', '15:40 起單項陪練', [{ type: '陪練', time: '15:40–17:30', location: '中北部', title: '單項陪練' }])
+      };
+
+      // 12/28 (一) & 12/30 (三)
+      ['2026-12-28', '2026-12-30'].forEach(d => {
+        map[d].zixun = {
+          am: slotFree('13:00前可派', '13:00 前無排程，上午可派遣'),
+          pm: slotCoach('13:00 桃園團班', '下午桃園團體班', [{ type: '陪練', time: '13:00–17:00', location: '桃園', title: '桃園團體班' }])
+        };
+      });
+
+      // 12/29 (二)
+      map['2026-12-29'].jiaqing = { am: slotLeave(), pm: slotLeave() };
+
+      // 12/31 (四)
+      map['2026-12-31'].junyu = { am: slotLeave(), pm: slotLeave() };
+      map['2026-12-31'].zixun = { am: slotLeave(), pm: slotLeave() };
+
+      return map;
+    }
+
+    function saveScheduleCacheToStorage() {
+      try {
+        safeStorage.setItem(STORAGE_KEYS.SCHEDULE_CACHE, JSON.stringify(scheduleMap));
+      } catch (e) {}
+    }
+
+    function loadScheduleCacheFromStorage() {
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEYS.SCHEDULE_CACHE);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    // ============================================================================
+    // 5. 試算表上下午時段精準解析引擎（支援 Excel 合併儲存格、跨子欄配對與多行 TSV）
+    // ============================================================================
+    function normalizeScheduleTextForTime(rawText) {
+      return String(rawText || '')
+        .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/：/g, ':')
+        .replace(/[～〜—–－]/g, '-');
+    }
+
+    function extractExplicitTimeInfo(rawText) {
+      const text = normalizeScheduleTextForTime(rawText);
+
+      // 1. 優先比對具分隔符的起訖時間 HH:MM-HH:MM 或 HH.MM-HH.MM
+      const rangeMatch = text.match(/(?:^|[^\d])(\d{1,2})[:.](\d{2})\s*[-~至到]\s*(\d{1,2})[:.](\d{2})(?:$|[^\d])/);
+      if (rangeMatch) {
+        let sh = parseInt(rangeMatch[1], 10);
+        const sm = parseInt(rangeMatch[2], 10);
+        let eh = parseInt(rangeMatch[3], 10);
+        const em = parseInt(rangeMatch[4], 10);
+        if (sh <= 23 && sm <= 59 && eh <= 23 && em <= 59) {
+          if (sh >= 1 && sh <= 6 && eh >= 1 && eh <= 7 && eh >= sh) {
+            sh += 12;
+            eh += 12;
+          }
+          return buildTimeRangeResult(sh, sm, eh, em);
+        }
+      }
+
+      // 1.2 支援四碼無冒號時間（如 0900-1200、1330-1700），限定 06:00–23:59 且避免誤判日期
+      const compactRangeMatch = text.match(/(?:^|[^\d\/-])([01]\d|2[0-3])([0-5]\d)\s*[-~至到]\s*([01]\d|2[0-3])([0-5]\d)(?:$|[^\d\/-])/);
+      if (compactRangeMatch) {
+        const sh = parseInt(compactRangeMatch[1], 10);
+        const sm = parseInt(compactRangeMatch[2], 10);
+        const eh = parseInt(compactRangeMatch[3], 10);
+        const em = parseInt(compactRangeMatch[4], 10);
+        if (sh >= 6 && eh >= sh) {
+          return buildTimeRangeResult(sh, sm, eh, em);
+        }
+      }
+
+      // 1.5 支援中文「9點-10點半」、「1點至4點半」
+      const cnRangeMatch = text.match(/(\d{1,2})\s*點\s*(半|\d{1,2}分?)?\s*[-~至到]\s*(\d{1,2})\s*點\s*(半|\d{1,2}分?)?/);
+      if (cnRangeMatch) {
+        let sh = parseInt(cnRangeMatch[1], 10);
+        const sm = cnRangeMatch[2] === '半' ? 30 : (parseInt(cnRangeMatch[2], 10) || 0);
+        let eh = parseInt(cnRangeMatch[3], 10);
+        const em = cnRangeMatch[4] === '半' ? 30 : (parseInt(cnRangeMatch[4], 10) || 0);
+        if (sh <= 23 && eh <= 23) {
+          if (sh >= 1 && sh <= 6 && eh >= 1 && eh <= 7 && eh >= sh) {
+            sh += 12;
+            eh += 12;
+          }
+          return buildTimeRangeResult(sh, sm, eh, em);
+        }
+      }
+
+      // 2. 支援單一時間 HH:MM 或 HH.MM
+      const singleMatch = text.match(/(?:^|[^\d])(\d{1,2})[:.](\d{2})(?:$|[^\d])/);
+      if (singleMatch) {
+        let sh = parseInt(singleMatch[1], 10);
+        const sm = parseInt(singleMatch[2], 10);
+        if (sh <= 23 && sm <= 59) {
+          // 若為 1:00–6:59 且非清晨關鍵字（或明確帶下午語境），轉為 24 小時制下午
+          const isEarlyMorning = /清晨|早上|凌晨|早起|\bAM\b/i.test(text);
+          if (sh >= 1 && sh <= 6 && !isEarlyMorning) {
+            sh += 12;
+          }
+          const h = sh + sm / 60;
+          const startStr = `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;
+          if (h < 12.5) {
+            return {
+              occupyAm: true,
+              occupyPm: false,
+              timeStr: startStr,
+              startStr,
+              endStr: null,
+              pmCutoffHint: '12:00後可派'
+            };
+          }
+          return {
+            occupyAm: false,
+            occupyPm: true,
+            timeStr: startStr,
+            startStr,
+            endStr: null,
+            amCutoffHint: `${startStr}前可派`
+          };
+        }
+      }
+
+      // 3. 支援中文「上午 / 早上 / 早場」或「下午 / 午後」關鍵字
+      const hasAmWord = /上午|早上|早場|\bAM\b/i.test(text);
+      const hasPmWord = /下午|午後|\bPM\b/i.test(text);
+      if (hasAmWord && !hasPmWord) {
+        return { occupyAm: true, occupyPm: false, timeStr: '上午', startStr: '09:00', endStr: '12:00', pmCutoffHint: '12:30後可派' };
+      }
+      if (hasPmWord && !hasAmWord) {
+        return { occupyAm: false, occupyPm: true, timeStr: '下午', startStr: '13:00', endStr: '17:00', amCutoffHint: '12:30前可派' };
+      }
+
+      return null;
+    }
+
+    function buildTimeRangeResult(sh, sm, eh, em) {
+      const startH = sh + sm / 60;
+      const endH = eh + em / 60;
+      const startStr = `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;
+      const endStr = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+      const timeStr = `${startStr}–${endStr}`;
+
+      if (endH <= 12.5) {
+        return {
+          occupyAm: true,
+          occupyPm: false,
+          timeStr,
+          startStr,
+          endStr,
+          pmCutoffHint: `${endStr}後可派`
+        };
+      }
+      if (startH >= 12.5) {
+        return {
+          occupyAm: false,
+          occupyPm: true,
+          timeStr,
+          startStr,
+          endStr,
+          amCutoffHint: `${startStr}前可派`
+        };
+      }
+      return {
+        occupyAm: true,
+        occupyPm: true,
+        timeStr,
+        startStr,
+        endStr,
+        pmCutoffHint: endH <= 14.5 ? `${endStr}後可彈性支援` : null
+      };
+    }
+
+    function classifyAmPmOccupation(text, fallbackTimeInfo = null) {
+      const explicit = extractExplicitTimeInfo(text);
+      if (explicit) return explicit;
+      if (fallbackTimeInfo) return fallbackTimeInfo;
+      return {
+        occupyAm: true,
+        occupyPm: true,
+        timeStr: '全日',
+        startStr: '',
+        endStr: '',
+        amCutoffHint: null,
+        pmCutoffHint: null
+      };
+    }
+
+    function matchPersonByText(text) {
+      const matched = [];
+      PERSONNEL.forEach(p => {
+        if (p.aliases.some(alias => text.includes(alias))) {
+          matched.push(p);
+        } else if (p.id === 'xiange' && /(?:^|[\s\/(（,，、])獻(?:$|[\s\/)）,，、])/.test(text)) {
+          matched.push(p);
+        }
+      });
+      return matched;
+    }
+
+    function detectLocationFromText(text) {
+      const locations = [
+        '烏山頭', '六甲坑', '官田', '華中橋', '新店', '東南科大', '東南',
+        '中國科大', '楊梅', '桃園', '台北', '新北', '深坑', '三重', '蘆洲',
+        '板橋', '新竹', '苗栗', '弘光', '台中', '彰化', '南投', '雲林',
+        '嘉義', '台南', '高雄', '京城', '屏東', '宜蘭', '花蓮', '台東'
+      ];
+      for (const loc of locations) {
+        if (text.includes(loc)) return loc;
+      }
+      return '-';
+    }
+
+    function ensurePersonDaySlotInit(targetMap, dateStr, personId) {
+      if (!targetMap[dateStr]) targetMap[dateStr] = {};
+      if (!targetMap[dateStr][personId]) {
+        targetMap[dateStr][personId] = createDefaultPersonDayRecord(dateStr, personId);
+      }
+    }
+
+    function applyParsedSlotUpdate(targetMap, dateStr, personId, side, newSlot) {
+      ensurePersonDaySlotInit(targetMap, dateStr, personId);
+      const dayRec = targetMap[dateStr][personId];
+      const existing = dayRec[side];
+
+      // 若原本是空檔或週四不排課，直接套用新狀態
+      if (existing.status === 'free' || existing.status === 'thu_block') {
+        dayRec[side] = newSlot;
+        return;
+      }
+
+      // 若原本已有實質排程（陪練／任務／休假），遇到「空檔備註」不覆蓋狀態，只保留明細供查核
+      if (newSlot.status === 'free') {
+        dayRec[side] = {
+          ...existing,
+          items: [...(existing.items || []), ...(newSlot.items || [])]
+        };
+        return;
+      }
+
+      const mergedItems = [...(existing.items || []), ...(newSlot.items || [])];
+      const priority = { leave: 4, mission: 3, coaching: 2, thu_block: 1, free: 0 };
+      const chosen = (priority[newSlot.status] || 0) >= (priority[existing.status] || 0) ? newSlot : existing;
+      dayRec[side] = {
+        ...chosen,
+        items: mergedItems
+      };
+    }
+
+    // 雙向就近時間配對：處理同一儲存格內時間與教官分列（時間在教官前一行或後一行）的狀況
+    function buildPairedLinesForBlock(lines) {
+      const result = [];
+      let pendingTimePrefix = '';
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const hasTime = !!extractExplicitTimeInfo(line);
+        const hasPerson = matchPersonByText(line.replace(/[\(（]\s*原[訂定]?\s*[^\)）]+[\)）]/g, '')).length > 0;
+        const isCategoryHeader = /《?\s*(休假|客戶指派任務|外勤專案|專案任務)\s*》?/.test(line);
+
+        if (isCategoryHeader) {
+          if (pendingTimePrefix) {
+            result.push(pendingTimePrefix);
+            pendingTimePrefix = '';
+          }
+          result.push(line);
+          continue;
+        }
+
+        if (hasTime && !hasPerson) {
+          if (pendingTimePrefix) {
+            result.push(pendingTimePrefix);
+          }
+          pendingTimePrefix = line;
+          continue;
+        }
+
+        if (!hasTime && hasPerson) {
+          if (pendingTimePrefix) {
+            result.push(`${pendingTimePrefix} ${line}`);
+            pendingTimePrefix = '';
+            continue;
+          }
+          if (i + 1 < lines.length) {
+            const nextLine = lines[i + 1];
+            const nextHasTime = !!extractExplicitTimeInfo(nextLine);
+            const nextHasPerson = matchPersonByText(nextLine.replace(/[\(（]\s*原[訂定]?\s*[^\)）]+[\)）]/g, '')).length > 0;
+            if (nextHasTime && !nextHasPerson) {
+              result.push(`${nextLine} ${line}`);
+              i++;
+              continue;
+            }
+          }
+          result.push(line);
+          continue;
+        }
+
+        if (pendingTimePrefix) {
+          result.push(pendingTimePrefix);
+          pendingTimePrefix = '';
+        }
+        result.push(line);
+      }
+
+      if (pendingTimePrefix) {
+        result.push(pendingTimePrefix);
+      }
+      return result;
+    }
+
+    function parseSingleActivitySegment(segmentText, dateStr, parsedMap, defaultKind, fallbackTimeInfo = null) {
+      const textForPersonMatch = segmentText.replace(/[\(（]\s*原[訂定]?\s*[^\)）]+[\)）]/g, '');
+
+      let targetPeople = [];
+      const subMatch = textForPersonMatch.match(/代課[:：]?\s*([^\s\)）,，、]+)/);
+      if (subMatch) {
+        targetPeople = matchPersonByText(subMatch[1]);
+      }
+      if (targetPeople.length === 0) {
+        targetPeople = matchPersonByText(textForPersonMatch);
+      }
+      if (targetPeople.length === 0) return;
+
+      const cleanTitle = segmentText.replace(/^(飛手|副手|塔台)[:：]\s*/, '').trim();
+      const loc = detectLocationFromText(cleanTitle);
+      const timeInfo = classifyAmPmOccupation(cleanTitle, fallbackTimeInfo);
+
+      // 區分「教官本人請假/休假」vs「學員請假/課程取消」
+      const hasStudentLeaveCue = /學員|學生|課|陪練|陪考/.test(cleanTitle) || !!extractExplicitTimeInfo(cleanTitle);
+      const isInstructorSelfLeave = /休假|特休|病假|事假|公假/.test(cleanTitle) ||
+        (/請假/.test(cleanTitle) && !hasStudentLeaveCue);
+
+      if (isInstructorSelfLeave && !/取消休假|銷假/.test(cleanTitle)) {
+        parseLeaveLineAmPm(cleanTitle, dateStr, parsedMap);
+        return;
+      }
+
+      const isCancelledCourse = (/取消/.test(cleanTitle) && !/取消休假/.test(cleanTitle)) ||
+        (/請假/.test(cleanTitle) && hasStudentLeaveCue && !/補課/.test(cleanTitle) && !/團班/.test(cleanTitle));
+      const isExplicitFreeNote = /無課|沒課|空檔|有空|可派|可支援|不排課/.test(cleanTitle);
+
+      targetPeople.forEach(p => {
+        if (isCancelledCourse || isExplicitFreeNote) {
+          const side = timeInfo.occupyPm && !timeInfo.occupyAm ? 'pm' : 'am';
+          const shortFreeTag = isExplicitFreeNote ? `${side === 'am' ? '上午' : '下午'}可派` : '原課程已取消';
+          applyParsedSlotUpdate(
+            parsedMap,
+            dateStr,
+            p.id,
+            side,
+            slotFree(shortFreeTag, `試算表註記釋出${side === 'am' ? '上午' : '下午'}空檔（${cleanTitle}）`, [
+              { type: '備註', time: timeInfo.timeStr, location: loc, title: `${cleanTitle}（可派遣空檔）` }
+            ])
+          );
+          return;
+        }
+
+        const itemType = defaultKind === 'mission'
+          ? '任務'
+          : (/陪考|民航局/.test(cleanTitle) ? '陪考' : '陪練');
+        const shortLabel = `${timeInfo.startStr ? timeInfo.startStr + ' ' : ''}${loc !== '-' ? loc : cleanTitle.slice(0, 8)}`.trim();
+        const itemObj = [{ type: itemType, time: timeInfo.timeStr, location: loc, title: cleanTitle }];
+        const slotFactory = defaultKind === 'mission' ? slotMission : slotCoach;
+
+        if (timeInfo.occupyAm) {
+          applyParsedSlotUpdate(
+            parsedMap,
+            dateStr,
+            p.id,
+            'am',
+            slotFactory(shortLabel, `上午排程（${timeInfo.timeStr}）`, itemObj)
+          );
+          if (!timeInfo.occupyPm && timeInfo.pmCutoffHint) {
+            ensurePersonDaySlotInit(parsedMap, dateStr, p.id);
+            if (parsedMap[dateStr][p.id].pm.status === 'free' && parsedMap[dateStr][p.id].pm.label === '無排程') {
+              parsedMap[dateStr][p.id].pm = slotFree(
+                timeInfo.pmCutoffHint,
+                `${timeInfo.pmCutoffHint}，下午時段可直接派遣外勤任務`
+              );
+            }
+          }
+        }
+
+        if (timeInfo.occupyPm) {
+          applyParsedSlotUpdate(
+            parsedMap,
+            dateStr,
+            p.id,
+            'pm',
+            slotFactory(shortLabel, `下午排程（${timeInfo.timeStr}）`, itemObj)
+          );
+          if (!timeInfo.occupyAm && timeInfo.amCutoffHint) {
+            ensurePersonDaySlotInit(parsedMap, dateStr, p.id);
+            if (parsedMap[dateStr][p.id].am.status === 'free' && parsedMap[dateStr][p.id].am.label === '無排程') {
+              parsedMap[dateStr][p.id].am = slotFree(
+                timeInfo.amCutoffHint,
+                `${timeInfo.amCutoffHint}，上午時段可直接派遣外勤任務`
+              );
+            }
+          }
+        }
+      });
+    }
+
+    function parseLeaveLineAmPm(text, dateStr, parsedMap) {
+      const people = matchPersonByText(text);
+      if (people.length === 0) return;
+
+      const isRevoked = /銷假|取消休假/.test(text);
+      const hasAm = /上午|早上|早場|\bAM\b/i.test(text);
+      const hasPm = /下午|午後|\bPM\b/i.test(text);
+
+      people.forEach(p => {
+        if (isRevoked) {
+          applyParsedSlotUpdate(parsedMap, dateStr, p.id, 'am', slotFree('已銷假(可派)', '已銷假，上午可派遣'));
+          applyParsedSlotUpdate(parsedMap, dateStr, p.id, 'pm', slotFree('已銷假(可派)', '已銷假，下午可派遣'));
+          return;
+        }
+        if (hasAm && !hasPm) {
+          applyParsedSlotUpdate(parsedMap, dateStr, p.id, 'am', slotLeave('上午休假'));
+        } else if (hasPm && !hasAm) {
+          applyParsedSlotUpdate(parsedMap, dateStr, p.id, 'pm', slotLeave('下午休假'));
+        } else {
+          applyParsedSlotUpdate(parsedMap, dateStr, p.id, 'am', slotLeave('休假'));
+          applyParsedSlotUpdate(parsedMap, dateStr, p.id, 'pm', slotLeave('休假'));
+        }
+      });
+    }
+
+    function parseActivityLineAmPm(text, dateStr, parsedMap, defaultKind, fallbackTimeInfo = null) {
+      const normText = normalizeScheduleTextForTime(text);
+      const timeMatches = normText.match(/\d{1,2}:\d{2}/g) || [];
+      if (timeMatches.length >= 2 || (/[\/;；]/.test(text) && !/飛手[:：]|副手[:：]|塔台[:：]/.test(text))) {
+        const marked = text
+          .replace(/[\/;；]+/g, '|||')
+          .replace(/(^|[^\d:])(\d{1,2}[:：.]\d{2}\s*[-－–—~～至到]\s*\d{1,2}[:：.]\d{2})/g, '$1|||$2');
+        const rawSegments = marked.split('|||').map(s => s.trim()).filter(Boolean);
+        if (rawSegments.length >= 2) {
+          const pairedSegments = buildPairedLinesForBlock(rawSegments);
+          pairedSegments.forEach(seg => {
+            parseSingleActivitySegment(seg, dateStr, parsedMap, defaultKind, fallbackTimeInfo);
+          });
+          return;
+        }
+      }
+      parseSingleActivitySegment(text, dateStr, parsedMap, defaultKind, fallbackTimeInfo);
+    }
+
+    function extractYearMonthFromSheetName(sheetName) {
+      const name = String(sheetName || '');
+      const now = new Date();
+      let year = now.getFullYear();
+      const nowMonth = now.getMonth() + 1;
+      let month = null;
+
+      const fullMatch = name.match(/(20\d{2})[.\-\/年]?\s*(\d{1,2})/);
+      if (fullMatch) {
+        year = parseInt(fullMatch[1], 10);
+        month = parseInt(fullMatch[2], 10);
+        return { year, month };
+      }
+
+      const rocMatch = name.match(/(1\d{2})[.\-\/年]\s*(\d{1,2})/);
+      if (rocMatch) {
+        year = 1911 + parseInt(rocMatch[1], 10);
+        month = parseInt(rocMatch[2], 10);
+        return { year, month };
+      }
+
+      const monthOnly = name.match(/(\d{1,2})\s*月/);
+      if (monthOnly) {
+        month = parseInt(monthOnly[1], 10);
+        // 跨年智慧推算：例如 12 月查看「1月排程」自動視為明年 1 月
+        if (nowMonth >= 11 && month <= 2) {
+          year += 1;
+        } else if (nowMonth <= 2 && month >= 11) {
+          year -= 1;
+        }
+      }
+      return { year, month };
+    }
+
+    function parseExcelDateCell(cellVal, defaultYear, defaultMonth) {
+      if (cellVal === null || cellVal === undefined || cellVal === '') return null;
+
+      if (cellVal instanceof Date && !isNaN(cellVal.getTime())) {
+        const y = cellVal.getFullYear();
+        const m = String(cellVal.getMonth() + 1).padStart(2, '0');
+        const d = String(cellVal.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      if (typeof cellVal === 'number') {
+        if (cellVal >= 40000 && cellVal <= 65000) {
+          const utcMs = Math.round((cellVal - 25569) * 86400 * 1000);
+          const dt = new Date(utcMs);
+          if (!isNaN(dt.getTime())) {
+            const y = dt.getUTCFullYear();
+            const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+            const d = String(dt.getUTCDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+          }
+        }
+        if (defaultMonth && Number.isInteger(cellVal) && isValidCalendarYMD(defaultYear, defaultMonth, cellVal)) {
+          return `${defaultYear}-${String(defaultMonth).padStart(2, '0')}-${String(cellVal).padStart(2, '0')}`;
+        }
+        return null;
+      }
+
+      const str = String(cellVal).trim();
+      if (!str || /\d{1,2}[:：]\d{2}/.test(str)) return null;
+
+      const weekdaySuffix = '(?:\\s*[\\(（][一二三四五六日天][\\)）])?$';
+
+      // YYYY/MM/DD（嚴格結尾，避免把活動敘述誤判為日期表頭）
+      const ymdMatch = str.match(new RegExp(`^(20\\d{2})[\\/\\-年.](\\d{1,2})[\\/\\-月.](\\d{1,2})日?${weekdaySuffix}`));
+      if (ymdMatch) {
+        const y = parseInt(ymdMatch[1], 10);
+        const m = parseInt(ymdMatch[2], 10);
+        const d = parseInt(ymdMatch[3], 10);
+        if (isValidCalendarYMD(y, m, d)) {
+          return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+
+      // 民國年 115/11/30
+      const rocMatch = str.match(new RegExp(`^(1\\d{2})[\\/\\-年.](\\d{1,2})[\\/\\-月.](\\d{1,2})日?${weekdaySuffix}`));
+      if (rocMatch) {
+        const y = 1911 + parseInt(rocMatch[1], 10);
+        const m = parseInt(rocMatch[2], 10);
+        const d = parseInt(rocMatch[3], 10);
+        if (isValidCalendarYMD(y, m, d)) {
+          return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+
+      // MM/DD 或 M月D日
+      const mdMatch = str.match(new RegExp(`^(\\d{1,2})[\\/\\-月.](\\d{1,2})日?${weekdaySuffix}`));
+      if (mdMatch) {
+        const m = parseInt(mdMatch[1], 10);
+        const d = parseInt(mdMatch[2], 10);
+        if (isValidCalendarYMD(defaultYear, m, d)) {
+          return `${defaultYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+
+      // 純日號（需有工作表月份上下文）
+      if (defaultMonth) {
+        const dayOnlyMatch = str.match(new RegExp(`^(\\d{1,2})日?${weekdaySuffix}`));
+        if (dayOnlyMatch) {
+          const d = parseInt(dayOnlyMatch[1], 10);
+          if (isValidCalendarYMD(defaultYear, defaultMonth, d)) {
+            return `${defaultYear}-${String(defaultMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          }
+        }
+      }
+
+      return null;
+    }
+
+    function parseNativeCalendarSheet(sheet, sheetName, parsedMap) {
+      const { year: defaultYear, month: defaultMonth } = extractYearMonthFromSheetName(sheetName);
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      // 僅展開同一列的水平合併儲存格（避免垂直合併污染教官列）
+      const merges = Array.isArray(sheet['!merges']) ? sheet['!merges'] : [];
+      merges.forEach(m => {
+        if (!m || !m.s || !m.e || m.s.r !== m.e.r) return;
+        const topLeftVal = rows[m.s.r] && rows[m.s.r][m.s.c];
+        if (topLeftVal === undefined || topLeftVal === null || String(topLeftVal).trim() === '') return;
+        for (let cc = m.s.c + 1; cc <= m.e.c; cc++) {
+          if (rows[m.s.r][cc] === undefined || rows[m.s.r][cc] === null || String(rows[m.s.r][cc]).trim() === '') {
+            rows[m.s.r][cc] = topLeftVal;
+          }
+        }
+      });
+
+      let activeDateGroups = [];
+      const knownDateCols = new Set();
+      let groupCategories = {};
+      let groupPendingTimeQueue = {};
+      let parsedItemCount = 0;
+
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+
+        const detectedGroups = [];
+        let c = 0;
+        while (c < row.length) {
+          const ymd = parseExcelDateCell(row[c], defaultYear, defaultMonth);
+          if (ymd) {
+            const cols = [c];
+            let nextC = c + 1;
+            while (nextC < row.length && parseExcelDateCell(row[nextC], defaultYear, defaultMonth) === ymd) {
+              cols.push(nextC);
+              nextC++;
+            }
+            detectedGroups.push({ dateStr: ymd, cols });
+            c = nextC;
+          } else {
+            c++;
+          }
+        }
+
+        const isSingleTrailingDateRow = detectedGroups.length === 1 &&
+          detectedGroups[0].cols.some(col => knownDateCols.has(col));
+
+        if (detectedGroups.length >= 2 || (r === 0 && detectedGroups.length === 1) || isSingleTrailingDateRow) {
+          activeDateGroups = detectedGroups;
+          groupCategories = {};
+          groupPendingTimeQueue = {};
+          detectedGroups.forEach(g => {
+            g.cols.forEach(col => knownDateCols.add(col));
+            if (!parsedMap[g.dateStr]) parsedMap[g.dateStr] = {};
+          });
+          continue;
+        }
+
+        if (activeDateGroups.length === 0) continue;
+
+        let rowTimeHint = null;
+        const firstDateCol = activeDateGroups[0].cols[0];
+        for (let lc = 0; lc < firstDateCol; lc++) {
+          const labelCell = String(row[lc] || '').trim();
+          if (labelCell) {
+            const tInfo = extractExplicitTimeInfo(labelCell);
+            if (tInfo) {
+              rowTimeHint = tInfo;
+              break;
+            }
+          }
+        }
+
+        for (let gIdx = 0; gIdx < activeDateGroups.length; gIdx++) {
+          const group = activeDateGroups[gIdx];
+          const dateStr = group.dateStr;
+
+          const subCellTexts = group.cols
+            .map(colIdx => String(row[colIdx] || '').trim())
+            .filter(Boolean);
+          if (subCellTexts.length === 0) continue;
+
+          const rowLines = [];
+          subCellTexts.forEach(cellTxt => {
+            const cellLines = cellTxt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const paired = buildPairedLinesForBlock(cellLines);
+            rowLines.push(...paired);
+          });
+
+          if (!parsedMap[dateStr]) parsedMap[dateStr] = {};
+          if (!parsedMap[dateStr]._rawLines) parsedMap[dateStr]._rawLines = [];
+          parsedMap[dateStr]._rawLines.push(`[${sheetName}] ${subCellTexts.join(' | ')}`);
+
+          let currentCategory = groupCategories[gIdx] || 'coaching';
+          if (!groupPendingTimeQueue[gIdx]) groupPendingTimeQueue[gIdx] = [];
+
+          for (const line of rowLines) {
+            if (line.includes('政傑') && line.includes('不可排上課')) {
+              applyParsedSlotUpdate(parsedMap, dateStr, 'zhengjie', 'am', slotThu());
+              applyParsedSlotUpdate(parsedMap, dateStr, 'zhengjie', 'pm', slotThu());
+              parsedItemCount++;
+              continue;
+            }
+
+            if (/《?\s*休假\s*》?/.test(line) && !line.includes('銷假') && !line.includes('取消休假')) {
+              currentCategory = 'leave';
+              groupCategories[gIdx] = 'leave';
+              groupPendingTimeQueue[gIdx] = [];
+              const restText = line.replace(/《?\s*休假\s*》?[:：]?/, '').trim();
+              if (restText) {
+                parseLeaveLineAmPm(restText, dateStr, parsedMap);
+                parsedItemCount++;
+              }
+              continue;
+            }
+
+            if (/客戶指派任務|外勤專案|專案任務/.test(line)) {
+              currentCategory = 'mission';
+              groupCategories[gIdx] = 'mission';
+              groupPendingTimeQueue[gIdx] = [];
+              const restText = line.replace(/《?\s*(客戶指派任務|外勤專案|專案任務)\s*》?[:：]?/, '').trim();
+              if (restText) {
+                parseActivityLineAmPm(restText, dateStr, parsedMap, 'mission', rowTimeHint);
+                parsedItemCount++;
+              }
+              continue;
+            }
+
+            const textWithoutHist = line.replace(/[\(（]\s*原[訂定]?\s*[^\)）]+[\)）]/g, '');
+            const hasPersonOnLine = matchPersonByText(textWithoutHist).length > 0;
+            const lineExplicitTime = extractExplicitTimeInfo(line);
+
+            if (!hasPersonOnLine) {
+              if (/單項陪練|團班|民航局|陪考|考試/.test(line)) {
+                currentCategory = 'coaching';
+                groupCategories[gIdx] = 'coaching';
+              }
+              if (lineExplicitTime) {
+                groupPendingTimeQueue[gIdx].push(lineExplicitTime);
+              }
+              continue;
+            }
+
+            let effectiveFallbackTime = rowTimeHint;
+            if (!lineExplicitTime && groupPendingTimeQueue[gIdx].length > 0) {
+              effectiveFallbackTime = groupPendingTimeQueue[gIdx].shift();
+            }
+
+            if (currentCategory === 'leave' && !lineExplicitTime && !/[:：]/.test(line)) {
+              parseLeaveLineAmPm(line, dateStr, parsedMap);
+              parsedItemCount++;
+            } else if (currentCategory === 'mission' || /飛手[:：]|副手[:：]|塔台[:：]|工研院|京城|補拍|巡檢|建模/.test(line)) {
+              parseActivityLineAmPm(line, dateStr, parsedMap, 'mission', effectiveFallbackTime);
+              parsedItemCount++;
+            } else {
+              parseActivityLineAmPm(line, dateStr, parsedMap, 'coaching', effectiveFallbackTime);
+              parsedItemCount++;
+            }
+          }
+        }
+      }
+
+      return parsedItemCount;
+    }
+
+    function applyWorkbookToSchedule(workbook, options = { sourceType: 'file' }) {
+      const parsedMap = {};
+      const parsedSheetNames = [];
+
+      const calendarSheets = workbook.SheetNames.filter(name => /教官排程|排程/.test(name));
+      const targetSheets = calendarSheets.length > 0 ? calendarSheets : workbook.SheetNames;
+
+      targetSheets.forEach(sheetName => {
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) return;
+        const count = parseNativeCalendarSheet(sheet, sheetName, parsedMap);
+        if (count > 0 || Object.keys(parsedMap).length > 0) {
+          parsedSheetNames.push(sheetName);
+        }
+      });
+
+      const updatedDates = Object.keys(parsedMap).sort();
+      if (updatedDates.length === 0) {
+        showToast('未在試算表中偵測到有效日期排程，請確認工作表格式', 'warning');
+        return false;
+      }
+
+      // 針對新表涵蓋到的每個日期完整重建，確保已被試算表刪除的舊排程能正確清空為可派
+      updatedDates.forEach(dateStr => {
+        const freshDay = {};
+        if (Array.isArray(parsedMap[dateStr]._rawLines) && parsedMap[dateStr]._rawLines.length > 0) {
+          freshDay._rawLines = parsedMap[dateStr]._rawLines;
+        }
+        PERSONNEL.forEach(p => {
+          freshDay[p.id] = parsedMap[dateStr][p.id]
+            ? parsedMap[dateStr][p.id]
+            : createDefaultPersonDayRecord(dateStr, p.id);
+        });
+        scheduleMap[dateStr] = freshDay;
+      });
+
+      const badge = document.getElementById('data-source-badge');
+      if (badge) {
+        const shortSheets = parsedSheetNames.length > 2
+          ? `${parsedSheetNames.slice(0, 2).join('、')} 等 ${parsedSheetNames.length} 表`
+          : (parsedSheetNames.join('、') || '試算表');
+        badge.textContent = options.sourceType === 'cloud'
+          ? `☁️ 雲端同步（${shortSheets}）`
+          : `📂 本機匯入（${shortSheets}）`;
+      }
+
+      saveScheduleCacheToStorage();
+      renderAll();
+      return true;
+    }
+
+    // ============================================================================
+    // 6. 雲端同步設定管理與 Fetch + JSONP 雙通道連線引擎
+    // ============================================================================
+    let cloudConfig = {
+      scriptUrl: '',
+      token: '',
+      autoOnLoad: true,
+      autoInterval: true,
+      lastSyncedAt: null,
+      cloudFileUpdatedAt: null,
+      cloudFileName: ''
+    };
+    let autoSyncTimer = null;
+
+    function loadCloudSyncConfig() {
+      // 1. 優先讀取網址書籤參數 (#gasUrl=...&gasToken=...)
+      try {
+        const hashStr = (window.location.hash || '').replace(/^#/, '');
+        if (hashStr.includes('gasUrl=')) {
+          const params = new URLSearchParams(hashStr);
+          const u = (params.get('gasUrl') || '').trim();
+          const t = (params.get('gasToken') || '').trim();
+          if (u) {
+            cloudConfig.scriptUrl = u;
+            cloudConfig.token = t;
+            cloudConfig.autoOnLoad = true;
+            cloudConfig.autoInterval = true;
+            saveCloudSyncConfig();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // 2. 其次讀取下載手機免重設版 HTML 內嵌設定
+      try {
+        const embEl = document.getElementById('embedded-cloud-config');
+        if (embEl && embEl.textContent && embEl.textContent.trim() !== 'null') {
+          const emb = JSON.parse(embEl.textContent);
+          if (emb && emb.scriptUrl) {
+            cloudConfig = { ...cloudConfig, ...emb };
+            saveCloudSyncConfig();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // 3. 最後讀取安全儲存層（localStorage / Cookie / 記憶體）
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEYS.CLOUD_CONFIG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            cloudConfig = { ...cloudConfig, ...parsed };
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveCloudSyncConfig() {
+      try {
+        safeStorage.setItem(STORAGE_KEYS.CLOUD_CONFIG, JSON.stringify(cloudConfig));
+      } catch (e) {}
+    }
+
+    function fetchGasPayloadDualChannel(scriptUrl, token, logFn = null, extraParams = {}) {
+      return new Promise((resolve, reject) => {
+        const sep = scriptUrl.includes('?') ? '&' : '?';
+        const qs = new URLSearchParams({ token: token || '', _t: String(Date.now()), ...extraParams });
+        const fetchUrl = `${scriptUrl}${sep}${qs.toString()}`;
+
+        if (logFn) logFn('2. 嘗試標準 HTTPS GET 連線至 Google Apps Script...');
+
+        fetch(fetchUrl, { method: 'GET', redirect: 'follow' })
+          .then(async res => {
+            const text = await res.text();
+            if (text.trim().startsWith('<')) {
+              const authErr = new Error('被 Google 登入頁面攔截，請確認部署權限「誰可以存取」已設為「所有人」');
+              authErr.noFallback = true;
+              throw authErr;
+            }
+            const json = JSON.parse(text);
+            if (json.error) {
+              const appErr = new Error(json.error);
+              appErr.noFallback = true;
+              throw appErr;
+            }
+            if (logFn) logFn('3. ✅ 標準 HTTPS 通道成功取得資料！');
+            resolve(json);
+          })
+          .catch(fetchErr => {
+            // 若已是明確的密碼／權限錯誤，不重打 JSONP
+            if (fetchErr && fetchErr.noFallback) {
+              reject(fetchErr);
+              return;
+            }
+
+            if (logFn) logFn(`⚠️ 標準通道受阻（${fetchErr.message}），自動切換 JSONP 穿透通道...`);
+
+            const cbName = `__uavGasCb_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+            const scriptEl = document.createElement('script');
+            let settled = false;
+
+            const cleanup = () => {
+              try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+              if (scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+            };
+
+            const timer = setTimeout(() => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              reject(new Error('連線逾時（18 秒），請確認部署網址是否為 /exec 結尾且網路正常'));
+            }, 18000);
+
+            window[cbName] = data => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              cleanup();
+              if (!data || typeof data !== 'object') {
+                reject(new Error('回傳格式異常'));
+                return;
+              }
+              if (data.error) {
+                reject(new Error(data.error));
+                return;
+              }
+              if (logFn) logFn('3. ✅ JSONP 穿透通道成功取得資料！');
+              resolve(data);
+            };
+
+            scriptEl.onerror = () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              cleanup();
+              reject(new Error('無法載入 Apps Script 回應，請檢查網址是否正確或是否已發布「新版本」'));
+            };
+
+            const jsonpQs = new URLSearchParams({ token: token || '', callback: cbName, _t: String(Date.now()), ...extraParams });
+            scriptEl.src = `${scriptUrl}${sep}${jsonpQs.toString()}`;
+            document.body.appendChild(scriptEl);
+          });
+      });
+    }
+
+    // ============================================================================
+    // 7. 頂部狀態列、同步資訊關閉/展開與同步觸發控制
+    // ============================================================================
+    let syncInfoAutoHideTimer = null;
+
+    function isMobileOrStandaloneApp() {
+      const isStandalone = window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      return isStandalone || window.innerWidth < 768;
+    }
+
+    function updateCloudStatusPill(state, text) {
+      const dot = document.getElementById('cloud-status-dot');
+      const label = document.getElementById('cloud-status-text');
+      const compactDot = document.getElementById('compact-sync-dot');
+      const compactLabel = document.getElementById('compact-sync-label');
+
+      const dotColors = {
+        ok: 'bg-emerald-400',
+        syncing: 'bg-amber-400 animate-pulse',
+        error: 'bg-rose-400',
+        idle: 'bg-slate-500'
+      };
+      const shortLabels = {
+        ok: '已同步',
+        syncing: '同步中...',
+        error: '同步失敗',
+        idle: '未綁定'
+      };
+
+      const colorCls = dotColors[state] || dotColors.idle;
+      if (dot) dot.className = `w-2 h-2 rounded-full shrink-0 ${colorCls}`;
+      if (label) label.textContent = text;
+      if (compactDot) compactDot.className = `w-2 h-2 rounded-full shrink-0 ${colorCls}`;
+      if (compactLabel) compactLabel.textContent = shortLabels[state] || shortLabels.idle;
+    }
+
+    function dismissHeaderSyncInfo(persist = true) {
+      if (syncInfoAutoHideTimer) {
+        clearTimeout(syncInfoAutoHideTimer);
+        syncInfoAutoHideTimer = null;
+      }
+      const box = document.getElementById('header-sync-info-box');
+      const showBtn = document.getElementById('btn-show-sync-info');
+      if (box) box.classList.add('hidden');
+      if (showBtn) showBtn.classList.remove('hidden');
+      if (persist) {
+        safeStorage.setItem(STORAGE_KEYS.SYNC_INFO_DISMISSED, '1');
+      }
+    }
+
+    function showHeaderSyncInfo(autoHideAfterMs = 0) {
+      if (syncInfoAutoHideTimer) {
+        clearTimeout(syncInfoAutoHideTimer);
+        syncInfoAutoHideTimer = null;
+      }
+      const box = document.getElementById('header-sync-info-box');
+      const showBtn = document.getElementById('btn-show-sync-info');
+      if (box) box.classList.remove('hidden');
+      if (showBtn) showBtn.classList.add('hidden');
+      safeStorage.removeItem(STORAGE_KEYS.SYNC_INFO_DISMISSED);
+
+      if (autoHideAfterMs > 0) {
+        syncInfoAutoHideTimer = setTimeout(() => {
+          dismissHeaderSyncInfo(true);
+        }, autoHideAfterMs);
+      }
+    }
+
+    function setSyncButtonSpinning(spinning) {
+      const wrapper = document.getElementById('sync-icon-wrapper');
+      const btn = document.getElementById('btn-manual-sync');
+      if (wrapper) {
+        wrapper.classList.toggle('animate-spin', !!spinning);
+      }
+      if (btn) {
+        btn.disabled = !!spinning;
+      }
+    }
+
+    async function triggerCloudSync(isManual = false, customLogFn = null) {
+      if (!cloudConfig.scriptUrl) {
+        if (isManual) {
+          openCloudSyncModal();
+          showToast('請先設定 Google Apps Script 網址與密碼', 'info');
+        }
+        return false;
+      }
+
+      setSyncButtonSpinning(true);
+      updateCloudStatusPill('syncing', '正在同步雲端進度表...');
+
+      try {
+        // 背景自動檢查時，先用輕量 metaOnly 檢查檔案 lastUpdated 是否變更
+        const isBackgroundPoll = !isManual && !customLogFn && !!cloudConfig.cloudFileUpdatedAt && Object.keys(scheduleMap).length > 0;
+        let payload;
+
+        if (isBackgroundPoll) {
+          const metaPayload = await fetchGasPayloadDualChannel(cloudConfig.scriptUrl, cloudConfig.token, null, { metaOnly: '1' });
+          if (metaPayload.lastUpdated && metaPayload.lastUpdated === cloudConfig.cloudFileUpdatedAt) {
+            const updatedTimeDisplay = new Date(metaPayload.lastUpdated).toLocaleString('zh-TW', { hour12: false });
+            cloudConfig.lastSyncedAt = new Date().toISOString();
+            saveCloudSyncConfig();
+            updateCloudStatusPill('ok', `已同步（檔案更新：${updatedTimeDisplay}）`);
+            return true;
+          }
+          // 若舊版腳本已附帶 base64 就直接使用，否則再拉完整檔案
+          payload = metaPayload.base64
+            ? metaPayload
+            : await fetchGasPayloadDualChannel(cloudConfig.scriptUrl, cloudConfig.token, customLogFn);
+        } else {
+          payload = await fetchGasPayloadDualChannel(cloudConfig.scriptUrl, cloudConfig.token, customLogFn);
+        }
+
+        if (!payload.base64) {
+          throw new Error('回傳內容缺少檔案編碼 (base64)');
+        }
+
+        if (customLogFn) customLogFn(`4. 讀取成功：${payload.fileName || '單項陪練課程進度表.xlsx'}（更新時間：${payload.lastUpdated || '未知'}）`);
+
+        const workbook = XLSX.read(payload.base64, { type: 'base64' });
+        const ok = applyWorkbookToSchedule(workbook, { sourceType: 'cloud' });
+
+        cloudConfig.lastSyncedAt = new Date().toISOString();
+        cloudConfig.cloudFileUpdatedAt = payload.lastUpdated || null;
+        cloudConfig.cloudFileName = payload.fileName || '單項陪練課程進度表.xlsx';
+        saveCloudSyncConfig();
+
+        const updatedTimeDisplay = payload.lastUpdated
+          ? new Date(payload.lastUpdated).toLocaleString('zh-TW', { hour12: false })
+          : new Date().toLocaleTimeString('zh-TW', { hour12: false });
+        updateCloudStatusPill('ok', `已同步（檔案更新：${updatedTimeDisplay}）`);
+
+        if (isMobileOrStandaloneApp() || safeStorage.getItem(STORAGE_KEYS.SYNC_INFO_DISMISSED) === '1') {
+          dismissHeaderSyncInfo(false);
+        }
+
+        if (customLogFn) customLogFn('5. ✅ 排程解析與空檔矩陣更新完成！');
+        if (isManual && ok) {
+          showToast(`雲端進度表已同步（檔案更新：${updatedTimeDisplay}）`, 'success');
+        }
+        return true;
+      } catch (err) {
+        updateCloudStatusPill('error', `同步失敗：${err.message}`);
+        if (isManual) {
+          showHeaderSyncInfo(0);
+        }
+        if (customLogFn) customLogFn(`❌ 錯誤：${err.message}`);
+        if (isManual) {
+          showToast(`雲端同步失敗：${err.message}`, 'error');
+        }
+        return false;
+      } finally {
+        setSyncButtonSpinning(false);
+      }
+    }
+
+    function startAutoSyncInterval() {
+      if (autoSyncTimer) {
+        clearInterval(autoSyncTimer);
+        autoSyncTimer = null;
+      }
+      if (cloudConfig.scriptUrl && cloudConfig.autoInterval) {
+        autoSyncTimer = setInterval(() => {
+          triggerCloudSync(false);
+        }, 5 * 60 * 1000);
+      }
+    }
+
+    // ============================================================================
+    // 8. 雲端同步 Modal 操作與診斷終端機
+    // ============================================================================
+    function openCloudSyncModal() {
+      const modal = document.getElementById('cloud-sync-modal');
+      document.getElementById('cloud-script-url').value = cloudConfig.scriptUrl || '';
+      document.getElementById('cloud-script-token').value = cloudConfig.token || '';
+      document.getElementById('cloud-auto-on-load').checked = cloudConfig.autoOnLoad !== false;
+      document.getElementById('cloud-auto-interval').checked = cloudConfig.autoInterval !== false;
+
+      const sandboxBox = document.getElementById('sandbox-warning-box');
+      if (sandboxBox) {
+        sandboxBox.classList.toggle('hidden', !isSandboxOrLocalFile());
+      }
+
+      validateCloudUrlInput();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeCloudSyncModal() {
+      const modal = document.getElementById('cloud-sync-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleTokenVisibility() {
+      const input = document.getElementById('cloud-script-token');
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    function validateCloudUrlInput() {
+      const urlInputEl = document.getElementById('cloud-script-url');
+      let urlVal = (urlInputEl.value || '').trim();
+      const warnBox = document.getElementById('cloud-url-warning');
+      const warnText = document.getElementById('cloud-url-warning-text');
+
+      if (urlVal.includes('gasUrl=')) {
+        try {
+          const queryPart = urlVal.includes('#') ? urlVal.split('#')[1] : urlVal.replace(/^\?/, '');
+          const params = new URLSearchParams(queryPart);
+          const extractedUrl = (params.get('gasUrl') || '').trim();
+          const extractedToken = (params.get('gasToken') || '').trim();
+          if (extractedUrl) {
+            urlVal = extractedUrl;
+            urlInputEl.value = extractedUrl;
+            if (extractedToken) {
+              document.getElementById('cloud-script-token').value = extractedToken;
+            }
+            showToast('已自動從專屬連結解析出 Apps Script 網址與密碼！', 'success');
+          }
+        } catch (e) {}
+      }
+
+      if (!urlVal) {
+        warnBox.classList.add('hidden');
+        return;
+      }
+      if (/\/edit(\?|#|$)/.test(urlVal)) {
+        warnText.textContent = '不可貼入編輯畫面網址（/edit），請點右上角「部署」複製結尾為 /exec 的網頁應用程式網址。';
+        warnBox.classList.remove('hidden');
+      } else if (/\/dev(\?|#|$)/.test(urlVal)) {
+        warnText.textContent = '不可貼入測試網址（/dev），正式同步請改用結尾為 /exec 的正式部署網址。';
+        warnBox.classList.remove('hidden');
+      } else if (/drive\.google\.com|docs\.google\.com/.test(urlVal)) {
+        warnText.textContent = '不可貼入試算表本身網址，請改貼 Google Apps Script 部署後的 /exec 網址。';
+        warnBox.classList.remove('hidden');
+      } else if (!urlVal.startsWith('https://script.google.com/') || !urlVal.includes('/exec')) {
+        warnText.textContent = '網址必須為 https://script.google.com/macros/s/.../exec 結尾格式。';
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    function appendDiagnosticLog(line) {
+      const term = document.getElementById('diagnostic-terminal-output');
+      if (!term) return;
+      const div = document.createElement('div');
+      div.textContent = `> ${line}`;
+      term.appendChild(div);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function clearDiagnosticLog() {
+      const term = document.getElementById('diagnostic-terminal-output');
+      if (term) term.innerHTML = '<div>&gt; 紀錄已清除。</div>';
+    }
+
+    async function runDiagnosticTest() {
+      const urlVal = (document.getElementById('cloud-script-url').value || '').trim();
+      const tokenVal = (document.getElementById('cloud-script-token').value || '').trim();
+      clearDiagnosticLog();
+
+      if (!urlVal) {
+        appendDiagnosticLog('❌ 1. 檢查失敗：尚未輸入 Apps Script 網址。');
+        return;
+      }
+      if (!urlVal.includes('/exec')) {
+        appendDiagnosticLog('❌ 1. 檢查失敗：網址未包含 /exec 結尾，請確認是否為正式部署網址。');
+        return;
+      }
+      appendDiagnosticLog('1. ✅ 網址格式檢查通過（/exec 正式部署端點）。');
+
+      cloudConfig.scriptUrl = urlVal;
+      cloudConfig.token = tokenVal;
+      await triggerCloudSync(false, appendDiagnosticLog);
+    }
+
+    async function saveAndSyncCloudConfig() {
+      const urlVal = (document.getElementById('cloud-script-url').value || '').trim();
+      const tokenVal = (document.getElementById('cloud-script-token').value || '').trim();
+      if (!urlVal) {
+        showToast('請輸入 Apps Script 網頁應用程式網址', 'warning');
+        return;
+      }
+      cloudConfig.scriptUrl = urlVal;
+      cloudConfig.token = tokenVal;
+      cloudConfig.autoOnLoad = document.getElementById('cloud-auto-on-load').checked;
+      cloudConfig.autoInterval = document.getElementById('cloud-auto-interval').checked;
+      saveCloudSyncConfig();
+      startAutoSyncInterval();
+
+      try {
+        const hashParams = new URLSearchParams();
+        hashParams.set('gasUrl', urlVal);
+        if (tokenVal) hashParams.set('gasToken', tokenVal);
+        window.history.replaceState(null, '', `#${hashParams.toString()}`);
+      } catch (e) {}
+
+      closeCloudSyncModal();
+      await triggerCloudSync(true);
+    }
+
+    function resetCloudSyncDefaults() {
+      cloudConfig = {
+        scriptUrl: '',
+        token: '',
+        autoOnLoad: true,
+        autoInterval: true,
+        lastSyncedAt: null,
+        cloudFileUpdatedAt: null,
+        cloudFileName: ''
+      };
+      safeStorage.removeItem(STORAGE_KEYS.CLOUD_CONFIG);
+      safeStorage.removeItem(STORAGE_KEYS.SCHEDULE_CACHE);
+      if (autoSyncTimer) {
+        clearInterval(autoSyncTimer);
+        autoSyncTimer = null;
+      }
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) {}
+
+      document.getElementById('cloud-script-url').value = '';
+      document.getElementById('cloud-script-token').value = '';
+      validateCloudUrlInput();
+
+      scheduleMap = buildDefaultBaselineSchedule();
+      const badge = document.getElementById('data-source-badge');
+      if (badge) badge.textContent = '📋 內建 11–12 月基準班表';
+      updateCloudStatusPill('idle', '尚未綁定雲端同步');
+      dismissHeaderSyncInfo(true);
+      renderAll();
+      showToast('已清除雲端設定並恢復預設基準班表', 'info');
+    }
+
+    async function copyTextToClipboard(text, successMsg) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg, 'success');
+          return;
+        }
+      } catch (e) {}
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (e) {
+        showToast('複製失敗，請手動選取複製', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyGasTemplateCode() {
+      const code = document.getElementById('gas-template-code').textContent;
+      copyTextToClipboard(code, '已複製新版 Google Apps Script 程式碼！');
+    }
+
+    function copyMobileSyncLink() {
+      const draftUrl = (document.getElementById('cloud-script-url')?.value || cloudConfig.scriptUrl || '').trim();
+      const draftToken = (document.getElementById('cloud-script-token')?.value || cloudConfig.token || '').trim();
+      if (!draftUrl) {
+        showToast('請先輸入 Apps Script 網址後再複製專屬連結', 'warning');
+        return;
+      }
+      const hashParams = new URLSearchParams();
+      hashParams.set('gasUrl', draftUrl);
+      if (draftToken) hashParams.set('gasToken', draftToken);
+
+      const baseHref = /^https?:$/i.test(window.location.protocol) && !isSandboxOrLocalFile()
+        ? window.location.href.split('#')[0]
+        : '';
+      const shareText = baseHref ? `${baseHref}#${hashParams.toString()}` : `#${hashParams.toString()}`;
+      copyTextToClipboard(
+        shareText,
+        baseHref
+          ? '已複製「手機免重設專屬連結」（含密碼，請限內部使用）！'
+          : '已複製「雲端設定碼」，在手機開啟網頁時貼入網址欄即可自動帶入！'
+      );
+    }
+
+    function copyFocusDaySummaryForLine() {
+      const fullFree = [];
+      const amOnly = [];
+      const pmOnly = [];
+      const allBusy = [];
+
+      PERSONNEL.forEach(p => {
+        const rec = getEffectiveDayRecord(focusDate, p.id);
+        const amOk = rec.am.status === 'free' || rec.am.status === 'thu_block';
+        const pmOk = rec.pm.status === 'free' || rec.pm.status === 'thu_block';
+        const roleTag = p.role === 'copilot' ? '(副/塔)' : '';
+        if (amOk && pmOk) {
+          const thuNote = rec.am.status === 'thu_block' ? '(週四不排課)' : '';
+          fullFree.push(`${p.shortName}${roleTag}${thuNote}`);
+        } else if (amOk) {
+          const hint = rec.am.label && rec.am.label !== '無排程' ? ` ${rec.am.label}` : '';
+          amOnly.push(`${p.shortName}${roleTag}${hint}`);
+        } else if (pmOk) {
+          const hint = rec.pm.label && rec.pm.label !== '無排程' ? ` ${rec.pm.label}` : '';
+          pmOnly.push(`${p.shortName}${roleTag}${hint}`);
+        } else {
+          allBusy.push(p.shortName);
+        }
+      });
+
+      const lines = [
+        `【${formatShortMD(focusDate)} (${getWeekdayZh(focusDate)}) 航務可派人力】`,
+        `🟢 全天可派（${fullFree.length}）：${fullFree.length ? fullFree.join('、') : '無'}`,
+        `🌅 僅上午可派（${amOnly.length}）：${amOnly.length ? amOnly.join('、') : '無'}`,
+        `🌇 僅下午可派（${pmOnly.length}）：${pmOnly.length ? pmOnly.join('、') : '無'}`,
+        `🚫 全天無空檔（${allBusy.length}）：${allBusy.length ? allBusy.join('、') : '無'}`
+      ];
+      copyTextToClipboard(lines.join('\n'), `已複製 ${formatShortMD(focusDate)} 可派名單，可直接貼至 LINE！`);
+    }
+
+    // ============================================================================
+    // 9. 本機 Excel 匯入、拖曳與支援多行儲存格的 TSV 複製貼上解析
+    // ============================================================================
+    function openImportModal(tab = 'upload') {
+      const modal = document.getElementById('import-modal');
+      switchImportTab(tab);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeImportModal() {
+      const modal = document.getElementById('import-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchImportTab(tab) {
+      const isUpload = tab === 'upload';
+      document.getElementById('import-panel-upload').classList.toggle('hidden', !isUpload);
+      document.getElementById('import-panel-paste').classList.toggle('hidden', isUpload);
+
+      const btnUp = document.getElementById('tab-btn-upload');
+      const btnPa = document.getElementById('tab-btn-paste');
+      btnUp.className = `px-3.5 py-2 text-xs font-extrabold border-b-2 cursor-pointer ${isUpload ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
+      btnPa.className = `px-3.5 py-2 text-xs font-extrabold border-b-2 cursor-pointer ${!isUpload ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
+    }
+
+    function processExcelFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const ok = applyWorkbookToSchedule(workbook, { sourceType: 'file' });
+          if (ok) {
+            closeImportModal();
+            showToast(`已成功匯入「${file.name}」並更新空檔矩陣！`, 'success');
+          }
+        } catch (err) {
+          showToast(`解析檔案失敗：${err.message}`, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function handleExcelFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      processExcelFile(file);
+      event.target.value = '';
+    }
+
+    // 標準 TSV 狀態機解析器：正確保留雙引號內的多行換行
+    function parseTsvWithQuotes(rawText) {
+      const rows = [];
+      let currentRow = [];
+      let currentField = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < rawText.length; i++) {
+        const ch = rawText[i];
+        const next = rawText[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            currentField += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            currentField += ch;
+          }
+        } else {
+          if (ch === '"' && currentField === '') {
+            inQuotes = true;
+          } else if (ch === '\t') {
+            currentRow.push(currentField);
+            currentField = '';
+          } else if (ch === '\r' && next === '\n') {
+            currentRow.push(currentField);
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            currentRow.push(currentField);
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = '';
+          } else {
+            currentField += ch;
+          }
+        }
+      }
+
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField);
+        rows.push(currentRow);
+      }
+      return rows;
+    }
+
+    function parsePastedSheetText() {
+      const rawText = (document.getElementById('paste-sheet-textarea').value || '').trim();
+      if (!rawText) {
+        showToast('請先貼上從試算表複製的內容', 'warning');
+        return;
+      }
+      const aoa = parseTsvWithQuotes(rawText);
+      const sheet = XLSX.utils.aoa_to_sheet(aoa);
+      const sheetKey = `教官排程_${TODAY_YMD.slice(0, 7)}`;
+      const wb = {
+        SheetNames: [sheetKey],
+        Sheets: { [sheetKey]: sheet }
+      };
+      const ok = applyWorkbookToSchedule(wb, { sourceType: 'file' });
+      if (ok) {
+        closeImportModal();
+        showToast('已解析貼上資料並更新上下午空檔矩陣！', 'success');
+      }
+    }
+
+    function restoreBuiltInBaseline() {
+      safeStorage.removeItem(STORAGE_KEYS.SCHEDULE_CACHE);
+      scheduleMap = buildDefaultBaselineSchedule();
+      const badge = document.getElementById('data-source-badge');
+      if (badge) badge.textContent = '📋 內建 11–12 月基準班表';
+      closeImportModal();
+      renderAll();
+      showToast('已還原為內建 11–12 月基準班表', 'info');
+    }
+
+    function setupDragAndDrop() {
+      const overlay = document.getElementById('drag-drop-overlay');
+      let dragCounter = 0;
+
+      window.addEventListener('dragenter', e => {
+        e.preventDefault();
+        dragCounter++;
+        if (overlay) {
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+        }
+      });
+
+      window.addEventListener('dragleave', e => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0 && overlay) {
+          dragCounter = 0;
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+        }
+      });
+
+      window.addEventListener('dragover', e => e.preventDefault());
+
+      window.addEventListener('drop', e => {
+        e.preventDefault();
+        dragCounter = 0;
+        if (overlay) {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+        }
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) processExcelFile(file);
+      });
+    }
+
+    // ============================================================================
+    // 10. 矩陣渲染、KPI 統計與單日明細／手動微調視窗
+    // ============================================================================
+    function getSortedScheduleDates() {
+      const dates = Object.keys(scheduleMap).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+      return dates.length > 0 ? dates : [TODAY_YMD];
+    }
+
+    function getVisibleDates() {
+      if (currentRange === 'all') {
+        const allDates = getSortedScheduleDates();
+        return allDates;
+      }
+
+      // 7 日 / 14 日模式：以 focusDate 為起點產生連續日期，避免跨月或超出班表時日期跳號
+      const count = Number(currentRange) || 14;
+      const dates = [];
+      for (let i = 0; i < count; i++) {
+        dates.push(addDaysYMD(focusDate, i));
+      }
+      return dates;
+    }
+
+    function renderHeaderTodayBadge() {
+      const el = document.getElementById('header-today-badge');
+      if (el) {
+        el.textContent = `📅 今日：${TODAY_YMD.replace(/-/g, '/')} (${getWeekdayZh(TODAY_YMD)})`;
+      }
+    }
+
+    function renderRoleCounts() {
+      const total = PERSONNEL.length;
+      const pilots = PERSONNEL.filter(p => p.role === 'pilot').length;
+      const copilots = PERSONNEL.filter(p => p.role === 'copilot').length;
+
+      const allBtn = document.getElementById('role-btn-all');
+      const pilotBtn = document.getElementById('role-btn-pilot');
+      const copilotBtn = document.getElementById('role-btn-copilot');
+      if (allBtn) allBtn.textContent = `全部 (${total})`;
+      if (pilotBtn) pilotBtn.textContent = `主飛手 (${pilots})`;
+      if (copilotBtn) copilotBtn.textContent = `副手・塔台 (${copilots})`;
+    }
+
+    function renderKpiCards() {
+      const fullFree = [];
+      const amFree = [];
+      const pmFree = [];
+      const allBusy = [];
+
+      PERSONNEL.forEach(p => {
+        const rec = getEffectiveDayRecord(focusDate, p.id);
+        const isAmOk = rec.am.status === 'free' || rec.am.status === 'thu_block';
+        const isPmOk = rec.pm.status === 'free' || rec.pm.status === 'thu_block';
+
+        if (isAmOk && isPmOk) {
+          fullFree.push(p.shortName);
+          amFree.push(p.shortName);
+          pmFree.push(p.shortName);
+        } else if (isAmOk) {
+          amFree.push(`${p.shortName}(僅上午)`);
+        } else if (isPmOk) {
+          pmFree.push(`${p.shortName}(僅下午)`);
+        } else {
+          allBusy.push(p.shortName);
+        }
+      });
+
+      document.getElementById('kpi-full-free-count').textContent = fullFree.length;
+      document.getElementById('kpi-full-free-names').textContent = fullFree.length ? fullFree.join('、') : '無全天可派人員';
+
+      document.getElementById('kpi-am-free-count').textContent = amFree.length;
+      document.getElementById('kpi-am-free-names').textContent = amFree.length ? amFree.join('、') : '上午無可派人員';
+
+      document.getElementById('kpi-pm-free-count').textContent = pmFree.length;
+      document.getElementById('kpi-pm-free-names').textContent = pmFree.length ? pmFree.join('、') : '下午無可派人員';
+
+      document.getElementById('kpi-busy-count').textContent = allBusy.length;
+      document.getElementById('kpi-busy-names').textContent = allBusy.length ? allBusy.join('、') : '全員皆有空檔';
+    }
+
+    function updateFilterButtonsUI() {
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        const active = String(btn.dataset.range) === String(currentRange);
+        btn.className = `range-btn px-2.5 py-1 rounded-lg transition cursor-pointer ${
+          active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        const active = btn.dataset.role === currentRoleFilter;
+        btn.className = `role-btn px-2.5 py-1 rounded-lg transition cursor-pointer ${
+          active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      document.querySelectorAll('.slot-btn').forEach(btn => {
+        const active = btn.dataset.slot === currentSlotFilter;
+        btn.className = `slot-btn px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+          active
+            ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+        }`;
+      });
+    }
+
+    function getSlotPillHtml(periodTag, slotObj) {
+      const styles = {
+        free: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        coaching: 'bg-orange-50 text-orange-800 border-orange-200',
+        mission: 'bg-sky-50 text-sky-800 border-sky-200',
+        thu_block: 'bg-purple-50 text-purple-800 border-purple-200',
+        leave: 'bg-slate-100 text-slate-500 border-slate-200'
+      };
+      const cls = styles[slotObj.status] || styles.free;
+      const manualBorder = slotObj.isManual ? 'border-dashed ring-1 ring-slate-400/50' : '';
+      const displayLabel = slotObj.status === 'free' && slotObj.label === '無排程'
+        ? '可派遣'
+        : slotObj.label;
+
+      return `
+        <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border text-[11px] leading-tight ${cls} ${manualBorder}">
+          <span class="font-extrabold shrink-0 opacity-85">${periodTag}</span>
+          <span class="font-bold truncate">${escapeHtml(displayLabel)}</span>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderMatrix() {
+      const visibleDates = getVisibleDates();
+
+      const caption = document.getElementById('matrix-range-caption');
+      if (caption && visibleDates.length > 0) {
+        caption.textContent = `顯示區間：${visibleDates[0]} ～ ${visibleDates[visibleDates.length - 1]}（共 ${visibleDates.length} 天）`;
+      }
+
+      const rawBar = document.getElementById('focus-raw-preview-bar');
+      const rawLines = scheduleMap[focusDate] && scheduleMap[focusDate]._rawLines;
+      if (rawBar) {
+        if (Array.isArray(rawLines) && rawLines.length > 0) {
+          document.getElementById('focus-raw-preview-label').textContent = `${formatShortMD(focusDate)} 試算表原文：`;
+          document.getElementById('focus-raw-preview-text').textContent = rawLines.join(' ∥ ');
+          rawBar.classList.remove('hidden');
+        } else {
+          rawBar.classList.add('hidden');
+        }
+      }
+
+      // 1. 渲染表頭
+      const thead = document.getElementById('matrix-thead');
+      let thHtml = `
+        <tr>
+          <th id="matrix-sticky-corner" class="sticky left-0 z-30 bg-slate-100 px-3.5 py-2.5 border-b border-r border-slate-200 min-w-[155px] sm:min-w-[175px] sticky-col-shadow">
+            <div class="text-xs font-black text-slate-800">人員 / 駐點</div>
+            <div class="text-[10px] font-semibold text-slate-500 mt-0.5">區間可派統計</div>
+          </th>
+      `;
+
+      visibleDates.forEach(d => {
+        const wd = getWeekdayZh(d);
+        const isToday = d === TODAY_YMD;
+        const isFocus = d === focusDate;
+        const isWeekend = wd === '六' || wd === '日';
+
+        let headerBg = 'bg-slate-100 text-slate-800';
+        if (isToday) headerBg = 'bg-sky-600 text-white';
+        else if (isFocus) headerBg = 'bg-sky-100 text-sky-950';
+        else if (isWeekend) headerBg = 'bg-amber-50/90 text-amber-950';
+
+        thHtml += `
+          <th data-date-col="${d}" onclick="onFocusDateChange('${d}')" class="px-2.5 py-2 border-b border-r border-slate-200 min-w-[132px] text-center cursor-pointer transition hover:brightness-95 ${headerBg}">
+            <div class="text-xs font-black tracking-tight">${formatShortMD(d)} (${wd})</div>
+            <div class="mt-0.5 h-4 flex items-center justify-center">
+              ${isToday
+                ? '<span class="px-2 py-0.5 rounded-full bg-white/25 text-[10px] font-extrabold leading-none">今日</span>'
+                : isFocus
+                  ? '<span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-extrabold leading-none">查詢日</span>'
+                  : '<span class="text-[10px] opacity-60">點擊基準</span>'}
+            </div>
+          </th>
+        `;
+      });
+      thHtml += '</tr>';
+      thead.innerHTML = thHtml;
+
+      // 2. 篩選人員並渲染資料列
+      const keyword = (document.getElementById('person-search-input')?.value || '').trim().toLowerCase();
+
+      const filteredPeople = PERSONNEL.filter(p => {
+        if (currentRoleFilter !== 'all' && p.role !== currentRoleFilter) return false;
+        if (keyword) {
+          const hay = `${p.shortName} ${p.fullName} ${p.base} ${p.aliases.join(' ')}`.toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        if (currentSlotFilter !== 'all') {
+          const rec = getEffectiveDayRecord(focusDate, p.id);
+          const amOk = rec.am.status === 'free' || rec.am.status === 'thu_block';
+          const pmOk = rec.pm.status === 'free' || rec.pm.status === 'thu_block';
+          if (currentSlotFilter === 'full_free' && !(amOk && pmOk)) return false;
+          if (currentSlotFilter === 'am_free' && !amOk) return false;
+          if (currentSlotFilter === 'pm_free' && !pmOk) return false;
+          if (currentSlotFilter === 'half_free' && !((amOk && !pmOk) || (!amOk && pmOk))) return false;
+          if (currentSlotFilter === 'all_busy' && (amOk || pmOk)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('matrix-tbody');
+      if (filteredPeople.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${visibleDates.length + 1}" class="px-6 py-10 text-center text-xs font-bold text-slate-500">
+              目前篩選條件下無符合人員，請切換「基準日可派篩選」或清除搜尋關鍵字。
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      let bodyHtml = '';
+      filteredPeople.forEach(p => {
+        let fullFreeDays = 0;
+        let halfFreeSessions = 0;
+
+        visibleDates.forEach(d => {
+          const r = getEffectiveDayRecord(d, p.id);
+          const amOk = r.am.status === 'free' || r.am.status === 'thu_block';
+          const pmOk = r.pm.status === 'free' || r.pm.status === 'thu_block';
+          if (amOk && pmOk) fullFreeDays++;
+          else if (amOk || pmOk) halfFreeSessions++;
+        });
+
+        const roleBadgeCls = p.role === 'pilot'
+          ? 'bg-sky-50 text-sky-700 border-sky-200'
+          : 'bg-indigo-50 text-indigo-700 border-indigo-200';
+
+        bodyHtml += `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="sticky left-0 z-10 bg-white px-3.5 py-2.5 border-r border-slate-200 sticky-col-shadow align-middle">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-sm font-black text-slate-900">${escapeHtml(p.shortName)}</span>
+                <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold ${roleBadgeCls}">${escapeHtml(p.roleLabel)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(p.base)}</div>
+              <div class="mt-1.5">
+                <span class="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-extrabold">
+                  全天 ${fullFreeDays} 天｜半日 ${halfFreeSessions} 場
+                </span>
+              </div>
+            </td>
+        `;
+
+        visibleDates.forEach(d => {
+          const rec = getEffectiveDayRecord(d, p.id);
+          const isFocus = d === focusDate;
+          const cellBg = isFocus ? 'bg-sky-50/40' : '';
+
+          bodyHtml += `
+            <td onclick="openCellDetailModal('${p.id}', '${d}')" class="p-1.5 border-r border-slate-200 align-middle cursor-pointer hover:bg-sky-50/70 transition ${cellBg}">
+              <div class="space-y-1">
+                ${getSlotPillHtml('🌅 上', rec.am)}
+                ${getSlotPillHtml('🌇 下', rec.pm)}
+              </div>
+            </td>
+          `;
+        });
+
+        bodyHtml += '</tr>';
+      });
+
+      tbody.innerHTML = bodyHtml;
+    }
+
+    function renderAll() {
+      renderHeaderTodayBadge();
+      renderRoleCounts();
+      const dateInput = document.getElementById('focus-date-input');
+      if (dateInput) dateInput.value = focusDate;
+      updateFilterButtonsUI();
+      renderKpiCards();
+      renderMatrix();
+      refreshIcons();
+    }
+
+    function onFocusDateChange(newDate) {
+      if (!newDate) return;
+      focusDate = newDate;
+      renderAll();
+      scrollMatrixToDate(focusDate);
+    }
+
+    function jumpToToday() {
+      TODAY_YMD = getSystemTodayYMD();
+      focusDate = TODAY_YMD;
+      renderAll();
+      scrollMatrixToDate(TODAY_YMD);
+    }
+
+    function setDateRange(range) {
+      currentRange = range;
+      renderAll();
+      scrollMatrixToDate(focusDate);
+    }
+
+    function setRoleFilter(role) {
+      currentRoleFilter = role;
+      renderAll();
+    }
+
+    function setSlotFilter(slot) {
+      currentSlotFilter = slot;
+      renderAll();
+    }
+
+    function scrollMatrixToDate(targetDate) {
+      const container = document.getElementById('matrix-scroll-container');
+      const th = document.querySelector(`th[data-date-col="${targetDate}"]`);
+      const corner = document.getElementById('matrix-sticky-corner');
+      if (!container || !th) return;
+      const stickyWidth = corner ? corner.offsetWidth : 175;
+      const offsetLeft = th.offsetLeft - stickyWidth - 8;
+      container.scrollTo({ left: Math.max(0, offsetLeft), behavior: 'smooth' });
+    }
+
+    // ============================================================================
+    // 11. 單日上下午行程明細與手動微調視窗
+    // ============================================================================
+    function renderSlotDetailCard(side, slotObj) {
+      const card = document.getElementById(`detail-${side}-card`);
+      const badge = document.getElementById(`detail-${side}-badge`);
+      const winEl = document.getElementById(`detail-${side}-window`);
+      const itemsEl = document.getElementById(`detail-${side}-items`);
+
+      const cardThemes = {
+        free: { card: 'bg-emerald-50/60 border-emerald-200', badge: 'bg-emerald-600 text-white', text: '可派遣空檔' },
+        coaching: { card: 'bg-orange-50/60 border-orange-200', badge: 'bg-orange-500 text-white', text: '陪練／陪考佔用' },
+        mission: { card: 'bg-sky-50/60 border-sky-200', badge: 'bg-sky-600 text-white', text: '外勤任務佔用' },
+        thu_block: { card: 'bg-purple-50/60 border-purple-200', badge: 'bg-purple-600 text-white', text: '週四不排課' },
+        leave: { card: 'bg-slate-100 border-slate-200', badge: 'bg-slate-500 text-white', text: '休假' }
+      };
+      const theme = cardThemes[slotObj.status] || cardThemes.free;
+
+      card.className = `rounded-2xl border p-4 space-y-2 ${theme.card}`;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-extrabold ${theme.badge}`;
+      badge.textContent = `${theme.text}・${slotObj.label}`;
+      winEl.textContent = slotObj.windowHint || '';
+
+      const items = slotObj.items || [];
+      if (items.length === 0) {
+        itemsEl.innerHTML = '<p class="text-[11px] text-slate-500">無額外課程或專案明細</p>';
+      } else {
+        itemsEl.innerHTML = items.map(it => `
+          <div class="bg-white/90 rounded-xl px-3 py-2 border border-slate-200/80 text-xs flex items-center justify-between gap-2">
+            <div>
+              <span class="font-extrabold text-slate-800">${escapeHtml(it.title)}</span>
+              <span class="text-[11px] text-slate-500 ml-1.5">(${escapeHtml(it.location || '-')})</span>
+            </div>
+            <span class="font-mono text-[11px] font-bold text-slate-600 shrink-0">${escapeHtml(it.time || '')}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function openCellDetailModal(personId, dateStr) {
+      const person = PERSONNEL.find(p => p.id === personId);
+      if (!person) return;
+
+      activeDetailModal = { personId, date: dateStr };
+      const rec = getEffectiveDayRecord(dateStr, personId);
+
+      document.getElementById('detail-person-role').textContent = person.roleLabel;
+      document.getElementById('detail-modal-title').textContent = `${person.fullName}｜${dateStr} (${getWeekdayZh(dateStr)})`;
+      document.getElementById('detail-modal-subtitle').textContent = `${person.base}・${person.specialty}`;
+
+      renderSlotDetailCard('am', rec.am);
+      renderSlotDetailCard('pm', rec.pm);
+
+      const clearBtn = document.getElementById('btn-clear-day-override');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !hasManualOverride(dateStr, personId));
+      }
+
+      // 跨區移動與半日轉場提醒
+      const tipBox = document.getElementById('detail-transfer-tip');
+      const tipText = document.getElementById('detail-transfer-tip-text');
+      const prevDate = addDaysYMD(dateStr, -1);
+      const prevRec = getEffectiveDayRecord(prevDate, personId);
+      const tips = [];
+
+      if (prevRec && prevRec.pm && prevRec.pm.status === 'mission') {
+        const prevLoc = (prevRec.pm.items && prevRec.pm.items[0] && prevRec.pm.items[0].location) || '外縣市';
+        tips.push(`前一日（${formatShortMD(prevDate)}）下午有外勤任務（${prevLoc}），若今日早場跨區派遣請留意人員交通移動時間。`);
+      }
+      if ((rec.am.status === 'coaching' && rec.pm.status === 'free') || (rec.am.status === 'free' && rec.pm.status === 'coaching')) {
+        const busySide = rec.am.status === 'coaching' ? rec.am : rec.pm;
+        const busyLoc = (busySide.items && busySide.items[0] && busySide.items[0].location) || person.base;
+        tips.push(`本日為「半日陪練＋半日可派」拆派組合，建議優先指派鄰近「${busyLoc}」之短程任務以減少轉場車程。`);
+      }
+
+      if (tips.length > 0) {
+        tipText.textContent = tips.join(' ');
+        tipBox.classList.remove('hidden');
+      } else {
+        tipBox.classList.add('hidden');
+      }
+
+      const rawBox = document.getElementById('detail-raw-cell-box');
+      const rawPre = document.getElementById('detail-raw-cell-text');
+      const dayRawLines = scheduleMap[dateStr] && scheduleMap[dateStr]._rawLines;
+      if (Array.isArray(dayRawLines) && dayRawLines.length > 0) {
+        rawPre.textContent = dayRawLines.join('\n');
+        rawBox.classList.remove('hidden');
+      } else {
+        rawBox.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('cell-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function navigateDetailModalDay(delta) {
+      if (!activeDetailModal) return;
+      const nextDate = addDaysYMD(activeDetailModal.date, delta);
+      openCellDetailModal(activeDetailModal.personId, nextDate);
+    }
+
+    function closeCellDetailModal() {
+      const modal = document.getElementById('cell-detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function overrideActiveDetailSlot(side, targetStatus) {
+      if (!activeDetailModal) return;
+      const { personId, date } = activeDetailModal;
+      const person = PERSONNEL.find(p => p.id === personId);
+      if (!person) return;
+
+      const periodName = side === 'am' ? '上午' : '下午';
+      if (!manualOverrides[date]) manualOverrides[date] = {};
+      if (!manualOverrides[date][personId]) manualOverrides[date][personId] = {};
+
+      let newSlot;
+      let statusLabel = '';
+      if (targetStatus === 'free') {
+        statusLabel = '可派';
+        newSlot = slotFree(
+          `${periodName}可派(手動)`,
+          `航務手動調整為${periodName}可派遣`,
+          [{ type: '手動調整', time: periodName, location: '-', title: '航務手動標記為可派遣' }],
+          true
+        );
+      } else if (targetStatus === 'coaching') {
+        statusLabel = '陪練';
+        newSlot = slotCoach(
+          `${periodName}陪練(手動)`,
+          `航務手動標記為${periodName}陪練佔用`,
+          [{ type: '陪練', time: periodName, location: '-', title: '航務手動標記陪練' }],
+          true
+        );
+      } else if (targetStatus === 'mission') {
+        statusLabel = '任務';
+        newSlot = slotMission(
+          `${periodName}任務(手動)`,
+          `航務手動標記為${periodName}任務佔用`,
+          [{ type: '任務', time: periodName, location: '-', title: '航務手動標記外勤任務' }],
+          true
+        );
+      } else if (targetStatus === 'leave') {
+        statusLabel = '休假';
+        newSlot = slotLeave(`${periodName}休假(手動)`, `航務手動標記為${periodName}休假`, true);
+      }
+
+      manualOverrides[date][personId][side] = newSlot;
+      saveManualOverridesToStorage();
+      renderAll();
+      openCellDetailModal(personId, date);
+      showToast(`已將 ${person.shortName}（${date} ${periodName}）手動調整為「${statusLabel}」`, 'success');
+    }
+
+    function clearActiveDetailOverride() {
+      if (!activeDetailModal) return;
+      const { personId, date } = activeDetailModal;
+      const person = PERSONNEL.find(p => p.id === personId);
+      if (manualOverrides[date] && manualOverrides[date][personId]) {
+        delete manualOverrides[date][personId];
+        if (Object.keys(manualOverrides[date]).length === 0) {
+          delete manualOverrides[date];
+        }
+        saveManualOverridesToStorage();
+        renderAll();
+        openCellDetailModal(personId, date);
+        showToast(`已還原 ${person ? person.shortName : ''}（${date}）為試算表自動判讀`, 'info');
+      }
+    }
+
+    // ============================================================================
+    // 12. iPhone「加入主畫面」自訂桌面圖示與 .mobileconfig 安裝檔產生器
+    // ============================================================================
+    let customUploadedIconDataUrl = null;
+
+    function loadAppIconConfig() {
+      // 1. 優先讀取使用者本機儲存設定
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEYS.APP_ICON_CONFIG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return normalizeIconConfig(parsed);
+          }
+        }
+      } catch (e) {}
+
+      // 2. 其次讀取下載版 HTML 內嵌的圖示設定
+      try {
+        const embEl = document.getElementById('embedded-icon-config');
+        if (embEl && embEl.textContent && embEl.textContent.trim() !== 'null') {
+          const emb = JSON.parse(embEl.textContent);
+          if (emb && typeof emb === 'object') {
+            return normalizeIconConfig(emb);
+          }
+        }
+      } catch (e) {}
+
+      return normalizeIconConfig({});
+    }
+
+    function normalizeIconConfig(parsed) {
+      return {
+        appTitle: parsed.appTitle || '航務派遣',
+        badgeText: parsed.badgeText || 'UAV',
+        bgTheme: parsed.bgTheme || 'sky',
+        customImage: parsed.customImage || null,
+        targetUrl: parsed.targetUrl || '',
+        openMode: parsed.openMode || 'fullscreen'
+      };
+    }
+
+    function generateIconDataUrl(cfg) {
+      if (cfg.customImage) return cfg.customImage;
+      const canvas = document.createElement('canvas');
+      canvas.width = 180;
+      canvas.height = 180;
+      drawIconOnCanvas(canvas, cfg);
+      return canvas.toDataURL('image/png');
+    }
+
+    function drawIconOnCanvas(canvas, cfg) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const palettes = {
+        sky: ['#0284c7', '#1e3a8a'],
+        emerald: ['#059669', '#064e3b'],
+        amber: ['#d97706', '#78350f'],
+        slate: ['#334155', '#0f172a']
+      };
+      const [c1, c2] = palettes[cfg.bgTheme] || palettes.sky;
+      const grad = ctx.createLinearGradient(0, 0, 180, 180);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+
+      ctx.clearRect(0, 0, 180, 180);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 180, 180);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(52, 46);
+      ctx.lineTo(128, 94);
+      ctx.moveTo(128, 46);
+      ctx.lineTo(52, 94);
+      ctx.stroke();
+
+      const rotors = [[52, 46], [128, 46], [52, 94], [128, 94]];
+      rotors.forEach(([rx, ry]) => {
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath();
+        ctx.arc(rx, ry, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(90, 70, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      const label = (cfg.badgeText || 'UAV').trim().slice(0, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 32px "Noto Sans TC", "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 90, 146);
+    }
+
+    function renderAppIconPreview() {
+      const cfg = {
+        appTitle: (document.getElementById('icon-app-title')?.value || '航務派遣').trim() || '航務派遣',
+        badgeText: (document.getElementById('icon-badge-text')?.value || 'UAV').trim() || 'UAV',
+        bgTheme: document.getElementById('icon-bg-theme')?.value || 'sky',
+        customImage: customUploadedIconDataUrl
+      };
+      document.getElementById('app-icon-preview-name').textContent = cfg.appTitle;
+
+      const canvas = document.getElementById('app-icon-preview-canvas');
+      const ctx = canvas.getContext('2d');
+      if (cfg.customImage) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, 180, 180);
+          ctx.drawImage(img, 0, 0, 180, 180);
+        };
+        img.src = cfg.customImage;
+      } else {
+        drawIconOnCanvas(canvas, cfg);
+      }
+    }
+
+    function handleCustomIconImage(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 180, 180);
+          customUploadedIconDataUrl = canvas.toDataURL('image/png');
+          renderAppIconPreview();
+          showToast('已載入自訂 Logo 圖片！', 'success');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openAppIconModal() {
+      const cfg = loadAppIconConfig();
+      customUploadedIconDataUrl = cfg.customImage || null;
+      document.getElementById('icon-app-title').value = cfg.appTitle;
+      document.getElementById('icon-badge-text').value = cfg.badgeText;
+      document.getElementById('icon-bg-theme').value = cfg.bgTheme;
+      document.getElementById('icon-open-mode').value = cfg.openMode || 'fullscreen';
+
+      const targetInput = document.getElementById('mobileconfig-target-url');
+      if (cfg.targetUrl) {
+        targetInput.value = cfg.targetUrl;
+      } else if (/^https?:$/i.test(window.location.protocol) && !isSandboxOrLocalFile()) {
+        targetInput.value = window.location.href.split('#')[0];
+      } else {
+        targetInput.value = '';
+      }
+
+      validateMobileConfigUrl();
+      renderAppIconPreview();
+
+      const modal = document.getElementById('app-icon-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeAppIconModal() {
+      const modal = document.getElementById('app-icon-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveAndApplyAppIcon(silent = false) {
+      const cfg = {
+        appTitle: (document.getElementById('icon-app-title').value || '航務派遣').trim() || '航務派遣',
+        badgeText: (document.getElementById('icon-badge-text').value || 'UAV').trim() || 'UAV',
+        bgTheme: document.getElementById('icon-bg-theme').value || 'sky',
+        customImage: customUploadedIconDataUrl,
+        targetUrl: (document.getElementById('mobileconfig-target-url').value || '').trim(),
+        openMode: document.getElementById('icon-open-mode').value || 'fullscreen'
+      };
+      safeStorage.setItem(STORAGE_KEYS.APP_ICON_CONFIG, JSON.stringify(cfg));
+      applySavedAppIconOnBoot();
+      if (!silent) {
+        closeAppIconModal();
+        showToast(`已套用桌面名稱「${cfg.appTitle}」與專屬圖示！`, 'success');
+      }
+      return cfg;
+    }
+
+    function resetAppIconConfig() {
+      customUploadedIconDataUrl = null;
+      safeStorage.removeItem(STORAGE_KEYS.APP_ICON_CONFIG);
+      document.getElementById('icon-app-title').value = '航務派遣';
+      document.getElementById('icon-badge-text').value = 'UAV';
+      document.getElementById('icon-bg-theme').value = 'sky';
+      renderAppIconPreview();
+      applySavedAppIconOnBoot();
+      showToast('已恢復預設無人機圖示', 'info');
+    }
+
+    function applySavedAppIconOnBoot() {
+      const cfg = loadAppIconConfig();
+      const dataUrl = generateIconDataUrl(cfg);
+      const appleLink = document.getElementById('dynamic-apple-touch-icon');
+      const favLink = document.getElementById('dynamic-favicon');
+      const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (appleLink) appleLink.href = dataUrl;
+      if (favLink) favLink.href = dataUrl;
+      if (metaTitle) metaTitle.content = cfg.appTitle;
+    }
+
+    function saveIconAndDownloadHtml() {
+      saveAndApplyAppIcon(true);
+      downloadStandaloneHtml();
+    }
+
+    function validateMobileConfigUrl() {
+      const val = (document.getElementById('mobileconfig-target-url')?.value || '').trim();
+      const warnBox = document.getElementById('mobileconfig-url-warning');
+      const warnText = document.getElementById('mobileconfig-url-warning-text');
+      if (!val) {
+        warnBox.classList.add('hidden');
+        return;
+      }
+      if (/googleusercontent|webcontainer|localhost|127\.0\.0\.1/.test(val)) {
+        warnText.textContent = '偵測到預覽或本機開發網址，手機安裝後會因無權限而白屏！請先部署至 GitHub Pages、Netlify 或 Tiiny.host 取得公開 https:// 網址。';
+        warnBox.classList.remove('hidden');
+      } else if (val.includes('script.google.com/macros')) {
+        warnText.textContent = '不可填入 Apps Script JSON 網址，請填入託管此網頁的公開 https:// 網址。';
+        warnBox.classList.remove('hidden');
+      } else if (!/^https?:\/\//i.test(val)) {
+        warnText.textContent = '網址必須以 https:// 開頭。';
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    function generateUuidV4() {
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16).toUpperCase();
+      });
+    }
+
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function downloadMobileConfig() {
+      const cfg = saveAndApplyAppIcon(true);
+      let targetUrl = cfg.targetUrl;
+      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+        showToast('請先填入有效的公開 https:// 網頁託管網址！', 'warning');
+        return;
+      }
+
+      if (cloudConfig.scriptUrl && !targetUrl.includes('gasUrl=')) {
+        const hp = new URLSearchParams();
+        hp.set('gasUrl', cloudConfig.scriptUrl);
+        if (cloudConfig.token) hp.set('gasToken', cloudConfig.token);
+        targetUrl = `${targetUrl.split('#')[0]}#${hp.toString()}`;
+      }
+
+      const canvas = document.getElementById('app-icon-preview-canvas');
+      const pngDataUrl = canvas.toDataURL('image/png');
+      const base64Icon = pngDataUrl.split(',')[1] || '';
+      const isFullScreen = cfg.openMode !== 'safari';
+
+      const profileUuid = generateUuidV4();
+      const clipUuid = generateUuidV4();
+
+      const mobileConfigXml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>FullScreen</key>
+      <${isFullScreen ? 'true' : 'false'}/>
+      <key>Icon</key>
+      <data>${base64Icon}</data>
+      <key>IsRemovable</key>
+      <true/>
+      <key>Label</key>
+      <string>${escapeXml(cfg.appTitle)}</string>
+      <key>PayloadDescription</key>
+      <string>無人機航務任務派遣空檔矩陣工作站捷徑</string>
+      <key>PayloadDisplayName</key>
+      <string>${escapeXml(cfg.appTitle)}</string>
+      <key>PayloadIdentifier</key>
+      <string>com.uav.dispatch.webclip.${clipUuid}</string>
+      <key>PayloadType</key>
+      <string>com.apple.webClip.managed</string>
+      <key>PayloadUUID</key>
+      <string>${clipUuid}</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>Precomposed</key>
+      <true/>
+      <key>URL</key>
+      <string>${escapeXml(targetUrl)}</string>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>安裝「${escapeXml(cfg.appTitle)}」至 iPhone 主畫面</string>
+  <key>PayloadDisplayName</key>
+  <string>${escapeXml(cfg.appTitle)} 桌面捷徑</string>
+  <key>PayloadIdentifier</key>
+  <string>com.uav.dispatch.profile.${profileUuid}</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>${profileUuid}</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>`;
+
+      const blob = new Blob([mobileConfigXml], { type: 'application/x-apple-aspen-config' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cfg.appTitle}_iPhone桌面安裝檔.mobileconfig`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下載 iPhone 桌面安裝檔（.mobileconfig），傳至手機「設定 → 已下載描述檔」安裝即可！', 'success');
+    }
+
+    // ============================================================================
+    // 13. 應用程式初始化與跨夜自動換日偵測
+    // ============================================================================
+    function initApp() {
+      closeCellDetailModal();
+      closeCloudSyncModal();
+      closeImportModal();
+      closeAppIconModal();
+
+      TODAY_YMD = getSystemTodayYMD();
+      focusDate = TODAY_YMD;
+
+      applySavedAppIconOnBoot();
+      loadCloudSyncConfig();
+      loadManualOverridesFromStorage();
+
+      const cachedSchedule = loadScheduleCacheFromStorage();
+      if (cachedSchedule) {
+        scheduleMap = cachedSchedule;
+        const badge = document.getElementById('data-source-badge');
+        if (badge) {
+          badge.textContent = cloudConfig.scriptUrl
+            ? '☁️ 已載入快取同步排程'
+            : '📂 已載入本機匯入排程';
+        }
+      } else {
+        scheduleMap = buildDefaultBaselineSchedule();
+      }
+
+      if (cloudConfig.scriptUrl) {
+        const lastSyncText = cloudConfig.lastSyncedAt
+          ? `上次同步：${new Date(cloudConfig.lastSyncedAt).toLocaleTimeString('zh-TW', { hour12: false })}`
+          : '已綁定雲端網址';
+        updateCloudStatusPill('ok', lastSyncText);
+        startAutoSyncInterval();
+      } else {
+        updateCloudStatusPill('idle', '尚未綁定雲端同步');
+      }
+
+      if (isMobileOrStandaloneApp() || safeStorage.getItem(STORAGE_KEYS.SYNC_INFO_DISMISSED) === '1') {
+        dismissHeaderSyncInfo(false);
+      } else {
+        showHeaderSyncInfo(0);
+      }
+
+      renderAll();
+      setupDragAndDrop();
+
+      setTimeout(() => {
+        scrollMatrixToDate(TODAY_YMD);
+      }, 120);
+
+      if (cloudConfig.scriptUrl && cloudConfig.autoOnLoad) {
+        triggerCloudSync(false);
+      }
+
+      setInterval(() => {
+        const latestToday = getSystemTodayYMD();
+        if (latestToday !== TODAY_YMD) {
+          const wasOnOldToday = focusDate === TODAY_YMD;
+          TODAY_YMD = latestToday;
+          if (wasOnOldToday) focusDate = TODAY_YMD;
+          renderAll();
+        }
+      }, 60 * 1000);
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeCellDetailModal();
+        closeCloudSyncModal();
+        closeImportModal();
+        closeAppIconModal();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
