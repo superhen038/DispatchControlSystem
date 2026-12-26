@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  航務派遣｜無人機人員空檔矩陣 v1.1.0
+  航務派遣｜無人機人員空檔矩陣 v1.1.1
   Copyright (c) 2026 宮驍衛製作. All rights reserved.
 -->
 <html lang="zh-Hant">
@@ -318,7 +318,7 @@
 
   <!-- ==================== 頁尾版本與著作權宣告 ==================== -->
   <footer class="max-w-[1680px] w-full mx-auto px-3 sm:px-6 pb-4 pt-1 flex flex-col sm:flex-row items-center justify-between gap-1 text-[11px] font-medium text-slate-500">
-    <span>航務派遣｜無人機人員空檔矩陣 <span class="font-mono font-bold text-slate-600">v1.1.0</span></span>
+    <span>航務派遣｜無人機人員空檔矩陣 <span class="font-mono font-bold text-slate-600">v1.1.1</span></span>
     <span>© 2026 宮驍衛製作 · 版權所有</span>
   </footer>
 
@@ -1995,7 +1995,7 @@ function buildResponse(e, obj) {
       let month = null;
       let hasExplicitYear = false;
 
-      const fullMatch = name.match(/(20\d{2})[.\-\/年]?\s*(\d{1,2})/);
+      const fullMatch = name.match(/(20\d{2})[.\-\/年_]?\s*(\d{1,2})/);
       if (fullMatch) {
         year = parseInt(fullMatch[1], 10);
         month = parseInt(fullMatch[2], 10);
@@ -2027,8 +2027,8 @@ function buildResponse(e, obj) {
     }
 
     function reconcileSheetDateYear(y, m, d, defaultYear, defaultMonth, hasExplicitYear) {
-      // 修正 Excel 在年底（如 2026/12）輸入「1/1」「1/2」時，系統自動帶入當年（2026）而非工作表年份（2027）的問題
-      if (hasExplicitYear && defaultMonth && m === defaultMonth && y === defaultYear - 1 && isValidCalendarYMD(defaultYear, m, d)) {
+      // 修正 Excel 在年底（如 2026/12）輸入「1/1」「1/2」或沿用舊年範本時，系統自動帶入舊年份而非工作表年份的問題
+      if (hasExplicitYear && defaultMonth && m === defaultMonth && y < defaultYear && isValidCalendarYMD(defaultYear, m, d)) {
         return `${defaultYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -2332,6 +2332,7 @@ function buildResponse(e, obj) {
     // ============================================================================
     // 6. 雲端同步設定管理與 Fetch + JSONP 雙通道連線引擎
     // ============================================================================
+    const APP_PARSER_VERSION = '1.1.1';
     let cloudConfig = {
       scriptUrl: '',
       token: '',
@@ -2339,7 +2340,8 @@ function buildResponse(e, obj) {
       autoInterval: true,
       lastSyncedAt: null,
       cloudFileUpdatedAt: null,
-      cloudFileName: ''
+      cloudFileName: '',
+      parserVersion: null
     };
     let autoSyncTimer = null;
 
@@ -2568,8 +2570,9 @@ function buildResponse(e, obj) {
       updateCloudStatusPill('syncing', '正在同步雲端進度表...');
 
       try {
-        // 背景自動檢查時，先用輕量 metaOnly 檢查檔案 lastUpdated 是否變更
-        const isBackgroundPoll = !isManual && !customLogFn && !!cloudConfig.cloudFileUpdatedAt && Object.keys(scheduleMap).length > 0;
+        // 背景自動檢查時，先用輕量 metaOnly 檢查檔案 lastUpdated 是否變更；若網頁解析器版本升級則強制重算
+        const isBackgroundPoll = !isManual && !customLogFn && !!cloudConfig.cloudFileUpdatedAt &&
+          cloudConfig.parserVersion === APP_PARSER_VERSION && Object.keys(scheduleMap).length > 0;
         let payload;
 
         if (isBackgroundPoll) {
@@ -2601,6 +2604,7 @@ function buildResponse(e, obj) {
         cloudConfig.lastSyncedAt = new Date().toISOString();
         cloudConfig.cloudFileUpdatedAt = payload.lastUpdated || null;
         cloudConfig.cloudFileName = payload.fileName || '單項陪練課程進度表.xlsx';
+        cloudConfig.parserVersion = APP_PARSER_VERSION;
         saveCloudSyncConfig();
 
         const updatedTimeDisplay = payload.lastUpdated
