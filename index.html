@@ -1983,19 +1983,22 @@ function buildResponse(e, obj) {
       let year = now.getFullYear();
       const nowMonth = now.getMonth() + 1;
       let month = null;
+      let hasExplicitYear = false;
 
       const fullMatch = name.match(/(20\d{2})[.\-\/年]?\s*(\d{1,2})/);
       if (fullMatch) {
         year = parseInt(fullMatch[1], 10);
         month = parseInt(fullMatch[2], 10);
-        return { year, month };
+        hasExplicitYear = true;
+        return { year, month, hasExplicitYear };
       }
 
       const rocMatch = name.match(/(1\d{2})[.\-\/年]\s*(\d{1,2})/);
       if (rocMatch) {
         year = 1911 + parseInt(rocMatch[1], 10);
         month = parseInt(rocMatch[2], 10);
-        return { year, month };
+        hasExplicitYear = true;
+        return { year, month, hasExplicitYear };
       }
 
       const monthOnly = name.match(/(\d{1,2})\s*月/);
@@ -2004,21 +2007,31 @@ function buildResponse(e, obj) {
         // 跨年智慧推算：例如 12 月查看「1月排程」自動視為明年 1 月
         if (nowMonth >= 11 && month <= 2) {
           year += 1;
+          hasExplicitYear = true;
         } else if (nowMonth <= 2 && month >= 11) {
           year -= 1;
+          hasExplicitYear = true;
         }
       }
-      return { year, month };
+      return { year, month, hasExplicitYear };
     }
 
-    function parseExcelDateCell(cellVal, defaultYear, defaultMonth) {
+    function reconcileSheetDateYear(y, m, d, defaultYear, defaultMonth, hasExplicitYear) {
+      // 修正 Excel 在年底（如 2026/12）輸入「1/1」「1/2」時，系統自動帶入當年（2026）而非工作表年份（2027）的問題
+      if (hasExplicitYear && defaultMonth && m === defaultMonth && y === defaultYear - 1 && isValidCalendarYMD(defaultYear, m, d)) {
+        return `${defaultYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function parseExcelDateCell(cellVal, defaultYear, defaultMonth, hasExplicitYear = false) {
       if (cellVal === null || cellVal === undefined || cellVal === '') return null;
 
       if (cellVal instanceof Date && !isNaN(cellVal.getTime())) {
         const y = cellVal.getFullYear();
-        const m = String(cellVal.getMonth() + 1).padStart(2, '0');
-        const d = String(cellVal.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
+        const m = cellVal.getMonth() + 1;
+        const d = cellVal.getDate();
+        return reconcileSheetDateYear(y, m, d, defaultYear, defaultMonth, hasExplicitYear);
       }
 
       if (typeof cellVal === 'number') {
@@ -2027,9 +2040,9 @@ function buildResponse(e, obj) {
           const dt = new Date(utcMs);
           if (!isNaN(dt.getTime())) {
             const y = dt.getUTCFullYear();
-            const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
-            const d = String(dt.getUTCDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
+            const m = dt.getUTCMonth() + 1;
+            const d = dt.getUTCDate();
+            return reconcileSheetDateYear(y, m, d, defaultYear, defaultMonth, hasExplicitYear);
           }
         }
         if (defaultMonth && Number.isInteger(cellVal) && isValidCalendarYMD(defaultYear, defaultMonth, cellVal)) {
@@ -2050,7 +2063,7 @@ function buildResponse(e, obj) {
         const m = parseInt(ymdMatch[2], 10);
         const d = parseInt(ymdMatch[3], 10);
         if (isValidCalendarYMD(y, m, d)) {
-          return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          return reconcileSheetDateYear(y, m, d, defaultYear, defaultMonth, hasExplicitYear);
         }
       }
 
@@ -2061,7 +2074,7 @@ function buildResponse(e, obj) {
         const m = parseInt(rocMatch[2], 10);
         const d = parseInt(rocMatch[3], 10);
         if (isValidCalendarYMD(y, m, d)) {
-          return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          return reconcileSheetDateYear(y, m, d, defaultYear, defaultMonth, hasExplicitYear);
         }
       }
 
@@ -2090,7 +2103,7 @@ function buildResponse(e, obj) {
     }
 
     function parseNativeCalendarSheet(sheet, sheetName, parsedMap) {
-      const { year: defaultYear, month: defaultMonth } = extractYearMonthFromSheetName(sheetName);
+      const { year: defaultYear, month: defaultMonth, hasExplicitYear } = extractYearMonthFromSheetName(sheetName);
       const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
       // 僅展開同一列的水平合併儲存格（避免垂直合併污染教官列）
@@ -2119,11 +2132,11 @@ function buildResponse(e, obj) {
         const detectedGroups = [];
         let c = 0;
         while (c < row.length) {
-          const ymd = parseExcelDateCell(row[c], defaultYear, defaultMonth);
+          const ymd = parseExcelDateCell(row[c], defaultYear, defaultMonth, hasExplicitYear);
           if (ymd) {
             const cols = [c];
             let nextC = c + 1;
-            while (nextC < row.length && parseExcelDateCell(row[nextC], defaultYear, defaultMonth) === ymd) {
+            while (nextC < row.length && parseExcelDateCell(row[nextC], defaultYear, defaultMonth, hasExplicitYear) === ymd) {
               cols.push(nextC);
               nextC++;
             }
